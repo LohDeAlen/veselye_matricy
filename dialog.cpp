@@ -6,6 +6,7 @@
 
 using namespace std;
 
+// понимаем русские и английские ответы в обоих регистрах
 static bool da(const string& s)
 {
     return s == "д" || s == "Д" || s == "y" || s == "Y";
@@ -16,6 +17,7 @@ static bool net(const string& s)
     return s == "н" || s == "Н" || s == "n" || s == "N";
 }
 
+// убираем пробелы по краям, внутри строки они могут быть частью имени файла
 static void ubratProbely(string& s)
 {
     size_t nachalo = s.find_first_not_of(" \t\r");
@@ -29,6 +31,7 @@ static void ubratProbely(string& s)
     s = s.substr(nachalo, konec - nachalo + 1);
 }
 
+// справка подсказывает команды и показывает пример файла
 static void pokazatSpravku()
 {
     cout << "Введите ответ и нажмите Enter. B или «назад» — отмена, Q — выход.\n"
@@ -37,6 +40,7 @@ static void pokazatSpravku()
          << "Просмотр [4]: N/P — вниз/вверх, </> — влево/вправо, G — перейти к (i, j).\n";
 }
 
+// переспрашиваем, пока пользователь не ответит да или нет
 static void sprositOVyhode()
 {
     string otvet;
@@ -48,6 +52,7 @@ static void sprositOVyhode()
     }
 }
 
+// сначала разбираем команды, потом отдаём обычный ответ
 string vopros(const string& tekst, bool vyborSlota, const char* panel)
 {
     string s;
@@ -59,6 +64,7 @@ string vopros(const string& tekst, bool vyborSlota, const char* panel)
         ubratStrokuKomand(panel);
         ubratProbely(s);
 
+        // при выборе слота буква b обозначает слот
         if (s == "назад" || (!vyborSlota && (s == "B" || s == "b")))
             throw Nazad;
         if (s == "H" || s == "h")
@@ -75,6 +81,7 @@ string vopros(const string& tekst, bool vyborSlota, const char* panel)
     }
 }
 
+// используем для подтверждения замены матрицы и повторной загрузки файла
 bool podtverdit(const string& tekst)
 {
     while (true)
@@ -86,6 +93,7 @@ bool podtverdit(const string& tekst)
     }
 }
 
+// ждём одно целое число в заданных границах
 int celoe(const string& tekst, int minimum, int maksimum, const char* panel)
 {
     while (true)
@@ -99,6 +107,7 @@ int celoe(const string& tekst, int minimum, int maksimum, const char* panel)
     }
 }
 
+// читаем одно конечное число, лишние символы считаем ошибкой
 bool chislo(const string& tekst, double& x)
 {
     istringstream in(tekst);

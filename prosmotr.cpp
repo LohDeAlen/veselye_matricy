@@ -7,7 +7,7 @@
 
 using namespace std;
 
-// Записи отсортированы. Ищем первую с координатами (stroka, stolbec) или правее.
+// двоичным поиском находим первую запись от заданных координат
 static int pervayaZapis(const Matrichka& m, int stroka, int stolbec)
 {
     Zapisulka koordinaty = {stroka, stolbec, 0};
@@ -24,6 +24,7 @@ static int pervayaZapis(const Matrichka& m, int stroka, int stolbec)
     return levo;
 }
 
+// печатаем один фрагмент обычной матрицы размером до 10 на 8
 void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno)
 {
     int i0 = okno.pervayaStroka;
@@ -32,6 +33,7 @@ void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno)
         || okno.strokNaEkrane < 1 || okno.stolbcovNaEkrane < 1)
         return;
 
+    // ближе к краю матрицы окно может получиться меньше
     int strok = okno.strokNaEkrane;
     if (strok > Okoshko::MAX_STROK) strok = Okoshko::MAX_STROK;
     if (strok > m.strok - i0 + 1) strok = m.strok - i0 + 1;
@@ -50,7 +52,7 @@ void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno)
     for (int j = 0; j < stolbcov; j++)
         shiriny[j] = 9;
 
-    // Собираем видимые значения и подбираем ширину каждого столбца.
+    // собираем видимые значения и оставляем место для самых длинных чисел
     for (int i = i0; i <= i1; i++)
     {
         for (int pos = pervayaZapis(m, i, j0); pos < m.skolko; pos++)
@@ -69,12 +71,14 @@ void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno)
         }
     }
 
+    // сначала печатаем номера столбцов
     const int shirinaStroki = 7;
     cout << string(shirinaStroki, ' ') << cvet(Zagolovok);
     for (int j = j0; j <= j1; ++j)
         cout << setw(shiriny[j - j0]) << j;
     cout << '\n';
 
+    // потом печатаем строки, а на месте пропущенных ячеек ставим нули
     for (int i = i0; i <= i1; ++i)
     {
         cout << cvet(Zagolovok) << setw(shirinaStroki) << i;

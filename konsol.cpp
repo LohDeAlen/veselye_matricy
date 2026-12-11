@@ -13,9 +13,11 @@
 
 using namespace std;
 
+// включаем оформление только в обычном терминале
 static bool terminal = false;
 
 #ifdef _WIN32
+// запоминаем настройки windows, чтобы вернуть их при выходе
 static HANDLE vyvod = INVALID_HANDLE_VALUE;
 static HANDLE vvod = INVALID_HANDLE_VALUE;
 static bool konsolnyiVvod = false;
@@ -26,6 +28,7 @@ static DWORD rezhimVyvoda = 0;
 void nastroitKonsol()
 {
 #ifdef _WIN32
+    // находим консоль windows и включаем utf-8 и ansi-команды
     vyvod = GetStdHandle(STD_OUTPUT_HANDLE);
     vvod = GetStdHandle(STD_INPUT_HANDLE);
     DWORD rezhimVvoda;
@@ -41,6 +44,7 @@ void nastroitKonsol()
         terminal = SetConsoleMode(vyvod, novyiRezhim) != 0;
     }
 #else
+    // в linux смотрим, куда идут ввод и вывод и какой это терминал
     if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) return;
     const char* tip = getenv("TERM");
     if (tip != nullptr && string(tip) != "dumb")
@@ -48,6 +52,7 @@ void nastroitKonsol()
 #endif
 }
 
+// возвращаем обычные цвета и прежние системные настройки
 void zavershitKonsol()
 {
     if (terminal) cout << "\033[0m" << flush;
@@ -57,6 +62,7 @@ void zavershitKonsol()
 #endif
 }
 
+// код цвета идёт в тот же поток, что и текст
 const char* cvet(Cvet ton)
 {
     if (!terminal) return "";
@@ -74,12 +80,14 @@ const char* cvet(Cvet ton)
     return "";
 }
 
+// в терминале чистим экран, в перенаправленном выводе ставим пустую строку
 void ochistitEkran()
 {
     if (terminal) cout << cvet(Osnovnoi) << "\033[2J\033[H";
     else cout << '\n';
 }
 
+// берём ширину окна у системы или используем 106 колонок по умолчанию
 int shirinaKonsoli()
 {
 #ifdef _WIN32
@@ -94,7 +102,7 @@ int shirinaKonsoli()
     return 106;
 }
 
-// В подписях панелей кириллические и ASCII-символы занимают по одной позиции.
+// считаем символы в подписях по первым байтам utf-8
 int dlinaTeksta(const string& tekst)
 {
     int dlina = 0;
@@ -103,6 +111,7 @@ int dlinaTeksta(const string& tekst)
     return dlina;
 }
 
+// докрашиваем полосу до правого края и возвращаем обычный цвет
 void vyvestiPolosu(const string& tekst)
 {
     cout << cvet(Polosa) << tekst;
@@ -113,19 +122,20 @@ void vyvestiPolosu(const string& tekst)
 void podgotovitStrokuKomand(const char* panel)
 {
     if (!terminal || !panel || dlinaTeksta(panel) >= shirinaKonsoli()) return;
-    // Нижняя полоса видна под полем ввода, курсор возвращается к вопросу.
+    // рисуем подсказку ниже вопроса, потом возвращаем курсор к вводу
     cout << "\n\n";
     vyvestiPolosu(panel);
     cout << "\033[2F";
 }
 
+// после ответа убираем старую подсказку с экрана
 void ubratStrokuKomand(const char* panel)
 {
     if (terminal && panel) cout << "\033[J";
 }
 
 #ifdef _WIN32
-// Windows отдаёт строку в UTF-16, остальная программа работает с UTF-8.
+// в windows читаем строку кусочками и переводим её из utf-16 в utf-8
 static bool prochitatStrokuWindows(string& stroka)
 {
     cout.flush();
@@ -155,6 +165,7 @@ static bool prochitatStrokuWindows(string& stroka)
 }
 #endif
 
+// для консоли windows используем её ввод, в остальных случаях читаем через getline
 bool prochitatStroku(string& stroka)
 {
 #ifdef _WIN32

@@ -16,18 +16,20 @@
 
 using namespace std;
 
+// одинаково проверяем размеры для файла и генерации
 static bool razmerVNorme(int x)
 {
     return x >= 1 && x <= MAX_RAZMER;
 }
 
+// если прошло пять минут, выходим через обработчик ошибки
 static void proveritVremya(chrono::steady_clock::time_point start)
 {
     if (chrono::steady_clock::now() - start >= chrono::minutes(5))
         throw Zasidelis;
 }
 
-// Пока ввод не завершен, памятью владеет временный указатель.
+// меняем матрицу в слоте, когда все записи уже готовы
 static Verdikt zavershit(Matrichka& m, int n, int p, int k, int vmestimost,
                          unique_ptr<Zapisulka[]>& zapisi)
 {
@@ -36,6 +38,7 @@ static Verdikt zavershit(Matrichka& m, int n, int p, int k, int vmestimost,
     return {Otlichno, 0, ""};
 }
 
+// вводим строки и столбцы по возрастанию, так порядок получается сразу
 Verdikt nabivaemRuchkami(Matrichka& m)
 {
     try
@@ -44,6 +47,7 @@ Verdikt nabivaemRuchkami(Matrichka& m)
         int p = celoe("Число столбцов: ", 1, MAX_RAZMER);
         int limit = limitZapisei(n, p);
         int k = 0, vmestimost = 0, poslednyaya = 0;
+        // временный массив сам освободится, если отменить ввод
         unique_ptr<Zapisulka[]> zapisi;
         while (k < limit && poslednyaya < n)
         {
@@ -56,6 +60,7 @@ Verdikt nabivaemRuchkami(Matrichka& m)
             }
             poslednyaya = i;
             int pred = 0;
+            // нулевой номер столбца завершает ввод текущей строки
             while (k < limit)
             {
                 istringstream in(vopros("Столбец и значение (0 — следующая строка): "));
@@ -79,9 +84,11 @@ Verdikt nabivaemRuchkami(Matrichka& m)
                     ostatok = vopros("Введите конечное значение выбранного элемента: ");
                 pred = j;
                 float a = static_cast<float>(x);
+                // совсем маленькие значения считаем нулями и пропускаем
                 if (fabs(a) < EPS) continue;
                 if (k == vmestimost)
                 {
+                    // увеличиваем массив с запасом, чтобы реже переносить записи
                     int novaya = min(limit, max(1, 2 * vmestimost));
                     unique_ptr<Zapisulka[]> t(new Zapisulka[novaya]);
                     if (k > 0) copy_n(zapisi.get(), k, t.get());
@@ -105,24 +112,27 @@ Verdikt nabivaemRuchkami(Matrichka& m)
     }
 }
 
+// вместе с записью помним её исходное место в файле
 struct StrokaFaila
 {
     Zapisulka zapis;
     int nomer;
 };
 
-// Между полями файла должен быть пробел или табуляция.
+// между числами ждём пробел или табуляцию
 static bool razdelitel(istream& in)
 {
     return in.peek() == ' ' || in.peek() == '\t';
 }
 
+// читаем файл во временные записи и проверяем их до замены матрицы
 Verdikt tyanemIzFaila(const string& put, Matrichka& m)
 {
     int nomer = 0;
     try
     {
         auto start = chrono::steady_clock::now();
+        // так можно открыть файл, у которого имя на русском
         ifstream f(filesystem::u8path(put));
         if (!f) return {FailNeOtkrylsya, 0, "Не удалось открыть файл."};
         string s;
@@ -136,6 +146,7 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
             if (nach == string::npos || s[nach] == '#') continue;
             istringstream in(s);
             char lishnee;
+            // первая строка с данными задаёт размеры и количество записей
             if (n == 0)
             {
                 if (!(in >> n) || !razdelitel(in) || !(in >> p)
@@ -163,7 +174,7 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
         if (n == 0 || (int)stroki.size() != k)
             return {FailKrivoi, nomer + 1, "Файл закончился раньше ожидаемого."};
 
-        // Номер исходной строки нужен для сообщения о втором вхождении.
+        // одинаковые координаты окажутся рядом, вторая запись даст номер строки для ошибки
         sort(stroki.begin(), stroki.end(), [](const StrokaFaila& a, const StrokaFaila& b)
         {
             if (ranshe(a.zapis, b.zapis)) return true;
@@ -172,6 +183,7 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
         });
         unique_ptr<Zapisulka[]> zapisi;
         if (k > 0) zapisi.reset(new Zapisulka[k]);
+        // складываем в итоговый массив только значения за порогом нуля
         int skolko = 0;
         for (int i = 0; i < k; ++i)
         {
@@ -197,6 +209,7 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
     }
 }
 
+// переводим процент в число записей и проверяем оба лимита
 Verdikt skolkoGenerirovat(const Receptik& recept, int& skolko)
 {
     int n = recept.strok;
@@ -207,6 +220,7 @@ Verdikt skolkoGenerirovat(const Receptik& recept, int& skolko)
     if (recept.plotnost > 10)
         return {NeRazrezhennaya, 0, "Плотность больше 10 %."};
 
+    // умножаем как long long, потому что число ячеек может не влезть в int
     long long vsego = 1LL * n * p;
     long long k = llround(vsego * recept.plotnost / 100);
     if (k > MAX_ZAPISEI)
@@ -217,7 +231,7 @@ Verdikt skolkoGenerirovat(const Receptik& recept, int& skolko)
     return {Otlichno, 0, ""};
 }
 
-// Выбираем число из допустимых частей диапазона за порогом нуля.
+// берём число из отрицательной или положительной части диапазона за порогом нуля
 static float sluchainoeZnachenie(mt19937_64& d, float minimum, float maksimum)
 {
     double konecOtricatelnyh = min(maksimum, -EPS);
@@ -227,13 +241,14 @@ static float sluchainoeZnachenie(mt19937_64& d, float minimum, float maksimum)
 
     if (otricatelnye + polozhitelnye == 0)
     {
-        // Иногда из всего диапазона допустимы только его концы.
+        // иногда из всего диапазона подходят только крайние значения
         if (minimum > -EPS) return maksimum;
         if (maksimum < EPS) return minimum;
         if (uniform_int_distribution<int>(0, 1)(d) == 0) return minimum;
         return maksimum;
     }
 
+    // выбираем отступ по общей длине двух частей диапазона
     double otstup = uniform_real_distribution<double>(0, otricatelnye + polozhitelnye)(d);
     if (polozhitelnye == 0 || otstup < otricatelnye)
         return static_cast<float>(min(konecOtricatelnyh, minimum + otstup));
@@ -242,6 +257,7 @@ static float sluchainoeZnachenie(mt19937_64& d, float minimum, float maksimum)
     return static_cast<float>(min(static_cast<double>(maksimum), znachenie));
 }
 
+// проверяем параметры и заполняем случайные ячейки
 Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
 {
     int k;
@@ -262,7 +278,7 @@ Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
         unique_ptr<Zapisulka[]> zapisi;
         if (k == 0) return zavershit(m, n, p, 0, 0, zapisi);
 
-        // Датчик запускается от текущего времени при первой генерации.
+        // при первой генерации запускаем датчик от текущего времени
         static mt19937_64 d(chrono::system_clock::now().time_since_epoch().count());
         uniform_int_distribution<long long> sluchainayaPoziciya(0, vsego - 1);
 
@@ -270,19 +286,21 @@ Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
         unordered_set<long long> zanyato;
         zanyato.reserve(k);
         int i = 0;
-        // Выбираем позиции случайно и пропускаем те, которые уже заняты.
+        // бросаем жребий и пропускаем занятые ячейки
         while (i < k)
         {
             if (i % 4096 == 0) proveritVremya(start);
             long long pos = sluchainayaPoziciya(d);
             if (!zanyato.insert(pos).second) continue;
 
+            // деление и остаток превращают номер ячейки в строку и столбец
             int stroka = static_cast<int>(pos / p) + 1;
             int stolbec = static_cast<int>(pos % p) + 1;
             float znachenie = sluchainoeZnachenie(d, recept.minimum, recept.maksimum);
             zapisi[i] = {stroka, stolbec, znachenie};
             i++;
         }
+        // после случайного заполнения раскладываем записи по порядку
         if (i > 1) sort(zapisi.get(), zapisi.get() + i, ranshe);
         proveritVremya(start);
         return zavershit(m, n, p, i, i, zapisi);

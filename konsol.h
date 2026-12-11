@@ -3,11 +3,13 @@
 
 #include <string>
 
+// выбираем цвет по тому, что рисуем на экране
 enum Cvet
 {
     Osnovnoi, Zagolovok, Priglushennyi, Zheltyi, Belyi, Biruzovyi, Krasnyi, Polosa
 };
 
+// этими функциями меню рисует экран и читает строки
 void nastroitKonsol();
 void zavershitKonsol();
 void ochistitEkran();

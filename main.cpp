@@ -10,6 +10,7 @@
 
 using namespace std;
 
+// в шапке показываем название экрана и размеры матриц в слотах
 static void zagolovokEkrana(const string& razdel, const Polochka polki[])
 {
     string sleva = "  ВЕСЕЛЫЕ МАТРИЦЫ :-)  │  " + razdel;
@@ -22,6 +23,7 @@ static void zagolovokEkrana(const string& razdel, const Polochka polki[])
         sprava += ": ";
         sprava += polki[i].pustaya ? "—" : to_string(m.strok) + "×" + to_string(m.stolbcov);
     }
+    // если шапке тесно, переносим слоты на следующую строку
     int promezhutok = shirinaKonsoli() - dlinaTeksta(sleva) - dlinaTeksta(sprava) - 2;
     if (promezhutok >= 2)
         vyvestiPolosu(sleva + string(promezhutok, ' ') + sprava);
@@ -33,6 +35,7 @@ static void zagolovokEkrana(const string& razdel, const Polochka polki[])
     cout << "\n\n";
 }
 
+// третий слот доступен при просмотре, построение кладёт матрицу в первые два
 static int vybratPolku(bool dlyaProsmotra = false)
 {
     while (true)
@@ -47,6 +50,7 @@ static int vybratPolku(bool dlyaProsmotra = false)
     }
 }
 
+// смайлик хранится построчно, последняя строка — подпись
 static const char* const ulybka[] = {
     R"(    .-""""""-.)",
     R"(  .'          '.)",
@@ -62,6 +66,7 @@ static const char* const ulybka[] = {
 };
 static const int strokUlybki = sizeof(ulybka) / sizeof(ulybka[0]);
 
+// дописываем кусочек смайлика справа и переходим на новую строку
 static void zakonchitStrokuMenu(int dlina, int strokaUlybki, int pravayaKolonka)
 {
     if (pravayaKolonka > 0 && strokaUlybki >= 0 && strokaUlybki < strokUlybki)
@@ -79,6 +84,7 @@ static void zakonchitStrokuMenu(int dlina, int strokaUlybki, int pravayaKolonka)
     cout << cvet(Osnovnoi) << '\n';
 }
 
+// рисуем главное меню и подстраиваем его под ширину окна
 static void pokazatMenu(const Polochka polki[], const string& soobshchenie)
 {
     ochistitEkran();
@@ -90,6 +96,7 @@ static void pokazatMenu(const Polochka polki[], const string& soobshchenie)
         int nomer;
         const char* tekst;
     };
+    // нулевой номер обозначает заголовок группы или пустую строку
     const Punkt punkty[] = {
         {0, "Построение"},
         {1, "Построить матрицу"},
@@ -121,13 +128,14 @@ static void pokazatMenu(const Polochka polki[], const string& soobshchenie)
     {
         pravayaKolonka = shirina - 26;
     }
+    // в узком окне смайлик идёт над списком пунктов
     if (pravayaKolonka == 0)
     {
         cout << cvet(Zheltyi);
         for (int i = 0; i < strokUlybki - 1; ++i) cout << "  " << ulybka[i] << '\n';
         cout << cvet(Priglushennyi) << "  " << ulybka[strokUlybki - 1] << "\n\n";
     }
-    // На широком экране первая строка смайлика идёт рядом с пунктом [1].
+    // начинаем смайлик рядом с пунктом [1], когда справа хватает места
     int strokaUlybki = -1;
     for (const Punkt& punkt : punkty)
     {
@@ -164,6 +172,7 @@ static void pokazatMenu(const Polochka polki[], const string& soobshchenie)
         cout << cvet(Zheltyi) << "  " << soobshchenie << cvet(Osnovnoi) << '\n';
 }
 
+// выбранные координаты становятся левым верхним углом окна
 static void pereitiKElementu(const Matrichka& m, Okoshko& okno)
 {
     try
@@ -187,10 +196,12 @@ static void pereitiKElementu(const Matrichka& m, Okoshko& okno)
     }
     catch (Komanda deistvie)
     {
+        // по команде назад остаёмся на прежнем фрагменте, выход передаём выше
         if (deistvie == Vyhod) throw;
     }
 }
 
+// перерисовываем шапку при открытии просмотра и при смене фрагмента
 static void pokazatShapkuProsmotra(const Polochka polki[])
 {
     ochistitEkran();
@@ -198,6 +209,7 @@ static void pokazatShapkuProsmotra(const Polochka polki[])
     cout << cvet(Zagolovok) << "  ВЫВОД МАТРИЦЫ НА ЭКРАН (Ф6)\n\n" << cvet(Osnovnoi);
 }
 
+// выбираем обычную матрицу и листаем её по кусочкам
 static void ekranProsmotra(const Polochka polki[])
 {
     const char* panel = "  B Назад    H Справка    Q Выход";
@@ -216,6 +228,7 @@ static void ekranProsmotra(const Polochka polki[])
 
     const Polochka& polka = polki[nomer];
     const Matrichka& m = polka.matrichka;
+    // считаем плотность всей матрицы и показываем даже очень маленький процент
     double plotnost = 100.0 * m.skolko / (1LL * m.strok * m.stolbcov);
     ostringstream proc;
     if (plotnost == 0 || plotnost >= 0.01) proc << fixed << setprecision(2);
@@ -244,6 +257,7 @@ static void ekranProsmotra(const Polochka polki[])
             char klavisha = '\0';
             if (komanda.size() == 1) klavisha = komanda[0];
 
+            // шагаем на высоту или ширину одного окна и учитываем края матрицы
             switch (klavisha)
             {
                 case 'n':
@@ -277,12 +291,14 @@ static void ekranProsmotra(const Polochka polki[])
     }
 }
 
+// к ошибке чтения добавляем номер строки, если он известен
 static void vyvestiVerdikt(const Verdikt& v)
 {
     if (v.strokaFaila > 0) cout << "Строка файла " << v.strokaFaila << ". ";
     cout << v.soobshchenie << endl;
 }
 
+// ждём число в нужных границах, потом сохраняем его как float
 static float sprositZnachenie(const string& tekst, float minimum, float maksimum)
 {
     double x;
@@ -291,6 +307,7 @@ static float sprositZnachenie(const string& tekst, float minimum, float maksimum
     return static_cast<float>(x);
 }
 
+// перед генерацией спрашиваем размер, процент заполнения и границы значений
 static Verdikt sprositGeneraciyu(Matrichka& m)
 {
     Receptik r = {};
@@ -310,6 +327,7 @@ static Verdikt sprositGeneraciyu(Matrichka& m)
         vyvestiVerdikt(v);
     }
 
+    // даже у самого большого допустимого минимума должен быть максимум побольше
     float granica = numeric_limits<float>::max();
     r.minimum = sprositZnachenie("Минимальное значение: ", -granica, nextafterf(granica, 0));
     while (true)
@@ -320,6 +338,7 @@ static Verdikt sprositGeneraciyu(Matrichka& m)
             cout << "Максимальное значение должно быть больше минимального.\n";
             continue;
         }
+        // при ненулевом числе записей нужны значения за порогом нуля
         if (skolko > 0 && r.minimum > -EPS && r.maksimum < EPS)
         {
             cout << "Для непустой матрицы диапазон должен содержать значение с модулем от 1e-6.\n";
@@ -329,6 +348,7 @@ static Verdikt sprositGeneraciyu(Matrichka& m)
     }
 }
 
+// запускаем выбранный способ, для занятого слота сначала спрашиваем про замену
 static void postroit(int nomer, Polochka& polka)
 {
     if (!polka.pustaya && !podtverdit("В слоте уже есть матрица. Заменить (д/н)? "))
@@ -338,6 +358,7 @@ static void postroit(int nomer, Polochka& polka)
     else if (nomer == 2)
     {
         cout << "Формат: n m k, затем k строк i j a. Комментарии начинаются с #.\n";
+        // при ошибке можно попробовать другой файл
         do
         {
             v = tyanemIzFaila(vopros("Имя файла: "), polka.matrichka);
@@ -348,6 +369,7 @@ static void postroit(int nomer, Polochka& polka)
     }
     else v = sprositGeneraciyu(polka.matrichka);
 
+    // отмечаем слот занятым только после успешного построения
     if (v.nastroenie == Otlichno)
     {
         polka.pustaya = false;
@@ -367,6 +389,7 @@ int main()
     Ekran ekran = Zastavka;
     int nomer = 0;
     string soobshchenieMenu;
+    // в каждом проходе обрабатываем текущий экран
     while (true)
     {
         try
@@ -419,6 +442,7 @@ int main()
         catch (Komanda komanda)
         {
             if (komanda == Vyhod) break;
+            // из формы ввода возвращаемся к выбору способа построения
             if (ekran == Funkciya) ekran = Postroenie;
             else ekran = Glavnoe;
         }
@@ -428,6 +452,7 @@ int main()
             ekran = Glavnoe;
         }
     }
+    // перед выходом освобождаем записи из всех слотов
     for (int i = 0; i < 3; ++i) otpuskaemNaVolyu(polki[i].matrichka);
     cout << "Работа завершена. Память освобождена.\n";
     zavershitKonsol();
