@@ -1,7 +1,7 @@
 #ifndef DIALOG_H
 #define DIALOG_H
 
-#include <string>
+#include <string> // std::string нужен для текста вопросов и ответов
 
 // эти команды прерывают текущий вопрос и передают управление меню
 enum Komanda { Nazad, Vyhod };

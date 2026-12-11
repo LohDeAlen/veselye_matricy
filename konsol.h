@@ -1,7 +1,7 @@
 #ifndef KONSOL_H
 #define KONSOL_H
 
-#include <string>
+#include <string> // std::string для строк ввода и подписей панелей
 
 // выбираем цвет по тому, что рисуем на экране
 enum Cvet

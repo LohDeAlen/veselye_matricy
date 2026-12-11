@@ -1,8 +1,8 @@
-#include "dialog.h"
-#include "konsol.h"
-#include <iostream>
-#include <sstream>
-#include <cmath>
+#include "dialog.h"  // команды выхода и функции для вопросов
+#include "konsol.h"  // читаем строку в терминале и рисуем полосу команд
+#include <iostream> // cout выводит вопросы и справку
+#include <sstream>   // istringstream разбирает ответ на числа
+#include <cmath>     // isfinite проверяет, что число конечное
 
 using namespace std;
 
@@ -21,6 +21,7 @@ static bool net(const string& s)
 static void ubratProbely(string& s)
 {
     size_t nachalo = s.find_first_not_of(" \t\r");
+    // если во всей строке только пробелы, ответ считаем пустым
     if (nachalo == string::npos)
     {
         s.clear();
@@ -28,6 +29,7 @@ static void ubratProbely(string& s)
     }
 
     size_t konec = s.find_last_not_of(" \t\r");
+    // substr из <string> оставляет только часть между первым и последним символами
     s = s.substr(nachalo, konec - nachalo + 1);
 }
 
@@ -47,7 +49,9 @@ static void sprositOVyhode()
     while (true)
     {
         cout << "Матрицы в памяти будут потеряны. Выйти (д/н)? ";
+        // если ввода больше нет или ответ да, передаём команду выхода в меню
         if (!prochitatStroku(otvet) || da(otvet)) throw Vyhod;
+        // ответ нет возвращает нас к тому вопросу, на котором нажали q
         if (net(otvet)) return;
     }
 }
@@ -56,8 +60,10 @@ static void sprositOVyhode()
 string vopros(const string& tekst, bool vyborSlota, const char* panel)
 {
     string s;
+    // после справки или отказа от выхода снова задаём тот же вопрос
     while (true)
     {
+        // konsol.cpp рисует подсказку под вопросом, после ответа убираем её
         podgotovitStrokuKomand(panel);
         cout << tekst;
         if (!prochitatStroku(s)) throw Vyhod;
@@ -67,11 +73,13 @@ string vopros(const string& tekst, bool vyborSlota, const char* panel)
         // при выборе слота буква b обозначает слот
         if (s == "назад" || (!vyborSlota && (s == "B" || s == "b")))
             throw Nazad;
+        // h показывает справку прямо из текущего диалога
         if (s == "H" || s == "h")
         {
             pokazatSpravku();
             continue;
         }
+        // q открывает подтверждение выхода
         if (s == "Q" || s == "q")
         {
             sprositOVyhode();
@@ -84,6 +92,7 @@ string vopros(const string& tekst, bool vyborSlota, const char* panel)
 // используем для подтверждения замены матрицы и повторной загрузки файла
 bool podtverdit(const string& tekst)
 {
+    // произвольный текст не считается ответом, спрашиваем снова
     while (true)
     {
         string s = vopros(tekst);
@@ -96,11 +105,13 @@ bool podtverdit(const string& tekst)
 // ждём одно целое число в заданных границах
 int celoe(const string& tekst, int minimum, int maksimum, const char* panel)
 {
+    // повторяем вопрос, пока ответ нельзя принять как целое число
     while (true)
     {
         istringstream in(vopros(tekst, false, panel));
         int x;
         char lishnee;
+        // число должно входить в диапазон, после него допускаются только пробелы
         if (in >> x && !(in >> lishnee) && x >= minimum && x <= maksimum)
             return x;
         cout << "Введите целое число от " << minimum << " до " << maksimum << ".\n";
@@ -112,6 +123,8 @@ bool chislo(const string& tekst, double& x)
 {
     istringstream in(tekst);
     char lishnee;
+    // isfinite из <cmath> отсекает бесконечность и специальные числовые значения
     if (!(in >> x) || !isfinite(x)) return false;
+    // если поток нашёл ещё символ, значит число было только частью ответа
     return !(in >> lishnee);
 }

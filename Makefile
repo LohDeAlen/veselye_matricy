@@ -6,9 +6,11 @@ CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 SOURCES := main.cpp dialog.cpp konsol.cpp matrichka.cpp postroenie.cpp prosmotr.cpp
 HEADERS := dialog.h konsol.h matrichka.h
 
+# цели all и clean срабатывают даже при одноимённых файлах
 .PHONY: all clean
 all: matrix
 
+# компилятор собирает все исходники в одну программу на c++17
 matrix: $(SOURCES) $(HEADERS)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 $(LDFLAGS) $(SOURCES) $(LDLIBS) -o $@
 

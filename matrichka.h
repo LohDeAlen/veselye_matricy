@@ -1,7 +1,7 @@
 #ifndef MATRICHKA_H
 #define MATRICHKA_H
 
-#include <string>
+#include <string> // std::string хранит сообщение об ошибке и путь к файлу
 
 // ограничения по размеру, числу записей и порогу нуля
 const int MAX_RAZMER = 100000;
@@ -31,6 +31,7 @@ struct Zapisulka
 // сравниваем сначала строки, потом столбцы
 inline bool ranshe(const Zapisulka& a, const Zapisulka& b)
 {
+    // внутри одной строки порядок определяется только столбцом
     if (a.stroka == b.stroka) return a.stolbec < b.stolbec;
     return a.stroka < b.stroka;
 }
