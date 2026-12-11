@@ -8,7 +8,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
-#include <memory>
+#include <new>
 #include <random>
 #include <sstream>
 #include <unordered_set>
@@ -31,24 +31,25 @@ static void proveritVremya(chrono::steady_clock::time_point start)
 
 // меняем матрицу в слоте, когда все записи уже готовы
 static Verdikt zavershit(Matrichka& m, int n, int p, int k, int vmestimost,
-                         unique_ptr<Zapisulka[]>& zapisi)
+                        Zapisulka*& zapisi)
 {
-    Matrichka novaya = {n, p, k, vmestimost, Obychnaya, zapisi.release()};
+    Matrichka novaya = {n, p, k, vmestimost, Obychnaya, zapisi};
     pereezzhaem(novaya, m);
-    return {Otlichno, 0, ""};
+    // теперь массив хранится в слоте, временный указатель сбрасываем
+    zapisi = nullptr;
+    return {Otlichno, 0, {}};
 }
 
 // вводим строки и столбцы по возрастанию, так порядок получается сразу
 Verdikt nabivaemRuchkami(Matrichka& m)
 {
+    Zapisulka* zapisi = nullptr;
     try
     {
         int n = celoe("Число строк: ", 1, MAX_RAZMER);
         int p = celoe("Число столбцов: ", 1, MAX_RAZMER);
         int limit = limitZapisei(n, p);
         int k = 0, vmestimost = 0, poslednyaya = 0;
-        // временный массив сам освободится, если отменить ввод
-        unique_ptr<Zapisulka[]> zapisi;
         while (k < limit && poslednyaya < n)
         {
             int i = celoe("Строка (0 — закончить): ", 0, n);
@@ -90,9 +91,10 @@ Verdikt nabivaemRuchkami(Matrichka& m)
                 {
                     // увеличиваем массив с запасом, чтобы реже переносить записи
                     int novaya = min(limit, max(1, 2 * vmestimost));
-                    unique_ptr<Zapisulka[]> t(new Zapisulka[novaya]);
-                    if (k > 0) copy_n(zapisi.get(), k, t.get());
-                    zapisi.swap(t);
+                    Zapisulka* novyeZapisi = new Zapisulka[novaya];
+                    if (k > 0) copy_n(zapisi, k, novyeZapisi);
+                    delete[] zapisi;
+                    zapisi = novyeZapisi;
                     vmestimost = novaya;
                 }
                 zapisi[k++] = {i, j, a};
@@ -103,12 +105,19 @@ Verdikt nabivaemRuchkami(Matrichka& m)
     }
     catch (Komanda komanda)
     {
+        delete[] zapisi;
         if (komanda == Vyhod) throw;
         return {Peredumal, 0, "Ввод отменён."};
     }
     catch (const bad_alloc&)
     {
+        delete[] zapisi;
         return {PamyatKonchilas, 0, "Недостаточно памяти для ввода."};
+    }
+    catch (...)
+    {
+        delete[] zapisi;
+        throw;
     }
 }
 
@@ -129,6 +138,7 @@ static bool razdelitel(istream& in)
 Verdikt tyanemIzFaila(const string& put, Matrichka& m)
 {
     int nomer = 0;
+    Zapisulka* zapisi = nullptr;
     try
     {
         auto start = chrono::steady_clock::now();
@@ -181,15 +191,18 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
             if (ranshe(b.zapis, a.zapis)) return false;
             return a.nomer < b.nomer;
         });
-        unique_ptr<Zapisulka[]> zapisi;
-        if (k > 0) zapisi.reset(new Zapisulka[k]);
+        if (k > 0) zapisi = new Zapisulka[k];
         // складываем в итоговый массив только значения за порогом нуля
         int skolko = 0;
         for (int i = 0; i < k; ++i)
         {
             const Zapisulka& z = stroki[i].zapis;
             if (i > 0 && !ranshe(stroki[i - 1].zapis, z))
+            {
+                delete[] zapisi;
+                zapisi = nullptr;
                 return {FailKrivoi, stroki[i].nomer, "Координаты элемента повторяются."};
+            }
             if (fabs(z.znachenie) >= EPS) zapisi[skolko++] = z;
         }
         proveritVremya(start);
@@ -197,15 +210,23 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
     }
     catch (Nastroenie oshibka)
     {
+        delete[] zapisi;
         return {oshibka, nomer, "Превышен лимит 5 минут."};
     }
     catch (const filesystem::filesystem_error&)
     {
+        delete[] zapisi;
         return {FailNeOtkrylsya, 0, "Не удалось обработать имя файла."};
     }
     catch (const bad_alloc&)
     {
+        delete[] zapisi;
         return {PamyatKonchilas, nomer, "Недостаточно памяти для загрузки."};
+    }
+    catch (...)
+    {
+        delete[] zapisi;
+        throw;
     }
 }
 
@@ -272,17 +293,17 @@ Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
     int n = recept.strok;
     int p = recept.stolbcov;
     long long vsego = 1LL * n * p;
+    Zapisulka* zapisi = nullptr;
     try
     {
         auto start = chrono::steady_clock::now();
-        unique_ptr<Zapisulka[]> zapisi;
         if (k == 0) return zavershit(m, n, p, 0, 0, zapisi);
 
         // при первой генерации запускаем датчик от текущего времени
         static mt19937_64 d(chrono::system_clock::now().time_since_epoch().count());
         uniform_int_distribution<long long> sluchainayaPoziciya(0, vsego - 1);
 
-        zapisi.reset(new Zapisulka[k]);
+        zapisi = new Zapisulka[k];
         unordered_set<long long> zanyato;
         zanyato.reserve(k);
         int i = 0;
@@ -301,16 +322,23 @@ Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
             i++;
         }
         // после случайного заполнения раскладываем записи по порядку
-        if (i > 1) sort(zapisi.get(), zapisi.get() + i, ranshe);
+        if (i > 1) sort(zapisi, zapisi + i, ranshe);
         proveritVremya(start);
         return zavershit(m, n, p, i, i, zapisi);
     }
     catch (Nastroenie oshibka)
     {
+        delete[] zapisi;
         return {oshibka, 0, "Превышен лимит 5 минут."};
     }
     catch (const bad_alloc&)
     {
+        delete[] zapisi;
         return {PamyatKonchilas, 0, "Недостаточно памяти для генерации."};
+    }
+    catch (...)
+    {
+        delete[] zapisi;
+        throw;
     }
 }
