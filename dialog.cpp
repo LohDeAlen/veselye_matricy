@@ -16,6 +16,38 @@ static bool net(const string& s)
     return s == "н" || s == "Н" || s == "n" || s == "N";
 }
 
+static void ubratProbely(string& s)
+{
+    size_t nachalo = s.find_first_not_of(" \t\r");
+    if (nachalo == string::npos)
+    {
+        s.clear();
+        return;
+    }
+
+    size_t konec = s.find_last_not_of(" \t\r");
+    s = s.substr(nachalo, konec - nachalo + 1);
+}
+
+static void pokazatSpravku()
+{
+    cout << "Введите ответ и нажмите Enter. B или «назад» — отмена, Q — выход.\n"
+         << "В поле слота B выбирает слот B. Файл: n m k, затем k строк i j a.\n"
+         << "Пример: 5 10 1, на следующей строке 2 3 4.5.\n"
+         << "Просмотр [4]: N/P — вниз/вверх, </> — влево/вправо, G — перейти к (i, j).\n";
+}
+
+static void sprositOVyhode()
+{
+    string otvet;
+    while (true)
+    {
+        cout << "Матрицы в памяти будут потеряны. Выйти (д/н)? ";
+        if (!prochitatStroku(otvet) || da(otvet)) throw Vyhod;
+        if (net(otvet)) return;
+    }
+}
+
 string vopros(const string& tekst, bool vyborSlota, const char* panel)
 {
     string s;
@@ -25,29 +57,21 @@ string vopros(const string& tekst, bool vyborSlota, const char* panel)
         cout << tekst;
         if (!prochitatStroku(s)) throw Vyhod;
         ubratStrokuKomand(panel);
-        size_t nach = s.find_first_not_of(" \t\r");
-        if (nach == string::npos) s.clear();
-        else s = s.substr(nach, s.find_last_not_of(" \t\r") - nach + 1);
+        ubratProbely(s);
 
         if (s == "назад" || (!vyborSlota && (s == "B" || s == "b")))
             throw Nazad;
         if (s == "H" || s == "h")
         {
-            cout << "Введите ответ и нажмите Enter. B или «назад» — отмена, Q — выход.\n"
-                 << "В поле слота B выбирает слот B. Файл: n m k, затем k строк i j a.\n"
-                 << "Пример: 5 10 1, на следующей строке 2 3 4.5.\n"
-                 << "Просмотр [4]: N/P — вниз/вверх, </> — влево/вправо, G — перейти к (i, j).\n";
+            pokazatSpravku();
+            continue;
         }
-        else if (s == "Q" || s == "q")
+        if (s == "Q" || s == "q")
         {
-            while (true)
-            {
-                cout << "Матрицы в памяти будут потеряны. Выйти (д/н)? ";
-                if (!prochitatStroku(s) || da(s)) throw Vyhod;
-                if (net(s)) break;
-            }
+            sprositOVyhode();
+            continue;
         }
-        else return s;
+        return s;
     }
 }
 
@@ -79,5 +103,6 @@ bool chislo(const string& tekst, double& x)
 {
     istringstream in(tekst);
     char lishnee;
-    return (in >> x) && isfinite(x) && !(in >> lishnee);
+    if (!(in >> x) || !isfinite(x)) return false;
+    return !(in >> lishnee);
 }

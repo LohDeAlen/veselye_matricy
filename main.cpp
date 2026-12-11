@@ -1,8 +1,6 @@
 #include "matrichka.h"
 #include "dialog.h"
 #include "konsol.h"
-#include <algorithm>
-#include <cctype>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
@@ -49,25 +47,44 @@ static int vybratPolku(bool dlyaProsmotra = false)
     }
 }
 
+static const char* const ulybka[] = {
+    R"(    .-""""""-.)",
+    R"(  .'          '.)",
+    R"( /   O      O   \)",
+    R"(:                :)",
+    R"(|                |)",
+    R"(:   \        /   :)",
+    R"( \   '.____.'   /)",
+    R"(  '.          .')",
+    R"(    '-......-')",
+    "",
+    "Хорошего дня с матрицами!"
+};
+static const int strokUlybki = sizeof(ulybka) / sizeof(ulybka[0]);
+
+static void zakonchitStrokuMenu(int dlina, int strokaUlybki, int pravayaKolonka)
+{
+    if (pravayaKolonka > 0 && strokaUlybki >= 0 && strokaUlybki < strokUlybki)
+    {
+        int otstup = pravayaKolonka - dlina;
+        Cvet ton = Priglushennyi;
+        if (strokaUlybki < strokUlybki - 1)
+        {
+            otstup += 4;
+            ton = Zheltyi;
+        }
+        if (otstup < 2) otstup = 2;
+        cout << string(otstup, ' ') << cvet(ton) << ulybka[strokaUlybki];
+    }
+    cout << cvet(Osnovnoi) << '\n';
+}
+
 static void pokazatMenu(const Polochka polki[], const string& soobshchenie)
 {
     ochistitEkran();
     zagolovokEkrana("Главное меню", polki);
     cout << cvet(Zagolovok) << "  ГЛАВНОЕ МЕНЮ\n\n" << cvet(Osnovnoi);
 
-    const char* ulybka[] = {
-        R"(    .-""""""-.)",
-        R"(  .'          '.)",
-        R"( /   O      O   \)",
-        R"(:                :)",
-        R"(|                |)",
-        R"(:   \        /   :)",
-        R"( \   '.____.'   /)",
-        R"(  '.          .')",
-        R"(    '-......-')",
-        "",
-        "Хорошего дня с матрицами!"
-    };
     struct Punkt
     {
         int nomer;
@@ -94,52 +111,51 @@ static void pokazatMenu(const Polochka polki[], const string& soobshchenie)
     const string opisanie = "клавиатура · файл · датчик случайных чисел";
     int shirina = shirinaKonsoli();
     bool strokaVmeste = shirina >= 100;
-    int pravayaKolonka = strokaVmeste ? max(71, shirina * 2 / 3) : shirina - 26;
-    bool ulybkaSprava = shirina >= 68;
-    int strokaUlybki = -1;
-    const int strokUlybki = sizeof(ulybka) / sizeof(ulybka[0]);
-    auto zakonchitStroku = [&](int dlina)
+    int pravayaKolonka = 0;
+    if (strokaVmeste)
     {
-        if (ulybkaSprava && strokaUlybki >= 0 && strokaUlybki < strokUlybki)
-        {
-            bool podpis = strokaUlybki == strokUlybki - 1;
-            int otstup = max(2, pravayaKolonka - dlina + (podpis ? 0 : 4));
-            cout << string(otstup, ' ')
-                 << cvet(podpis ? Priglushennyi : Zheltyi) << ulybka[strokaUlybki];
-        }
-        ++strokaUlybki;
-        cout << cvet(Osnovnoi) << '\n';
-    };
-    if (!ulybkaSprava)
+        pravayaKolonka = shirina * 2 / 3;
+        if (pravayaKolonka < 71) pravayaKolonka = 71;
+    }
+    else if (shirina >= 68)
+    {
+        pravayaKolonka = shirina - 26;
+    }
+    if (pravayaKolonka == 0)
     {
         cout << cvet(Zheltyi);
         for (int i = 0; i < strokUlybki - 1; ++i) cout << "  " << ulybka[i] << '\n';
         cout << cvet(Priglushennyi) << "  " << ulybka[strokUlybki - 1] << "\n\n";
     }
+    // На широком экране первая строка смайлика идёт рядом с пунктом [1].
+    int strokaUlybki = -1;
     for (const Punkt& punkt : punkty)
     {
-        string tekst;
-        if (punkt.nomer)
+        int dlina = 0;
+        if (punkt.nomer != 0)
         {
             string klavisha = "    [" + to_string(punkt.nomer) + "] ";
-            tekst = klavisha + punkt.tekst;
+            dlina = dlinaTeksta(klavisha) + dlinaTeksta(punkt.tekst);
             cout << cvet(Zagolovok) << klavisha << cvet(Osnovnoi) << punkt.tekst;
             if (punkt.nomer == 1 && strokaVmeste)
             {
-                tekst += "   " + opisanie;
+                dlina += 3 + dlinaTeksta(opisanie);
                 cout << cvet(Priglushennyi) << "   " << opisanie;
             }
         }
         else if (*punkt.tekst)
         {
-            tekst = "  " + string(punkt.tekst);
-            cout << cvet(Priglushennyi) << tekst;
+            dlina = 2 + dlinaTeksta(punkt.tekst);
+            cout << cvet(Priglushennyi) << "  " << punkt.tekst;
         }
-        zakonchitStroku(dlinaTeksta(tekst));
+        zakonchitStrokuMenu(dlina, strokaUlybki, pravayaKolonka);
+        strokaUlybki++;
+
         if (punkt.nomer == 1 && !strokaVmeste)
         {
             cout << cvet(Priglushennyi) << "        " << opisanie;
-            zakonchitStroku(8 + dlinaTeksta(opisanie));
+            zakonchitStrokuMenu(8 + dlinaTeksta(opisanie), strokaUlybki, pravayaKolonka);
+            strokaUlybki++;
         }
     }
 
@@ -175,16 +191,17 @@ static void pereitiKElementu(const Matrichka& m, Okoshko& okno)
     }
 }
 
+static void pokazatShapkuProsmotra(const Polochka polki[])
+{
+    ochistitEkran();
+    zagolovokEkrana("Вывод матрицы", polki);
+    cout << cvet(Zagolovok) << "  ВЫВОД МАТРИЦЫ НА ЭКРАН (Ф6)\n\n" << cvet(Osnovnoi);
+}
+
 static void ekranProsmotra(const Polochka polki[])
 {
     const char* panel = "  B Назад    H Справка    Q Выход";
-    auto shapka = [&]()
-    {
-        ochistitEkran();
-        zagolovokEkrana("Вывод матрицы", polki);
-        cout << cvet(Zagolovok) << "  ВЫВОД МАТРИЦЫ НА ЭКРАН (Ф6)\n\n" << cvet(Osnovnoi);
-    };
-    shapka();
+    pokazatShapkuProsmotra(polki);
 
     int nomer;
     while (true)
@@ -205,12 +222,13 @@ static void ekranProsmotra(const Polochka polki[])
     else proc << setprecision(3);
     proc << plotnost;
     string procent = proc.str();
-    replace(procent.begin(), procent.end(), '.', ',');
+    size_t tochka = procent.find('.');
+    if (tochka != string::npos) procent[tochka] = ',';
 
     Okoshko okno;
     while (true)
     {
-        shapka();
+        pokazatShapkuProsmotra(polki);
         cout << "Слот [A/B/R]: " << cvet(Biruzovyi) << polka.imya
              << cvet(Priglushennyi) << "    " << m.strok << "×" << m.stolbcov
              << ", ненулевых " << m.skolko << ", плотность " << procent << " %\n"
@@ -223,23 +241,30 @@ static void ekranProsmotra(const Polochka polki[])
         while (true)
         {
             string komanda = vopros("Команда (B — назад): ", false, panel);
-            int klavisha = komanda.size() == 1 ? toupper(static_cast<unsigned char>(komanda[0])) : 0;
+            char klavisha = '\0';
+            if (komanda.size() == 1) klavisha = komanda[0];
+
             switch (klavisha)
             {
+                case 'n':
                 case 'N':
                     if (okno.pervayaStroka + okno.strokNaEkrane <= m.strok)
                         okno.pervayaStroka += okno.strokNaEkrane;
                     break;
+                case 'p':
                 case 'P':
-                    okno.pervayaStroka = max(1, okno.pervayaStroka - okno.strokNaEkrane);
+                    okno.pervayaStroka -= okno.strokNaEkrane;
+                    if (okno.pervayaStroka < 1) okno.pervayaStroka = 1;
                     break;
                 case '>':
                     if (okno.pervyiStolbec + okno.stolbcovNaEkrane <= m.stolbcov)
                         okno.pervyiStolbec += okno.stolbcovNaEkrane;
                     break;
                 case '<':
-                    okno.pervyiStolbec = max(1, okno.pervyiStolbec - okno.stolbcovNaEkrane);
+                    okno.pervyiStolbec -= okno.stolbcovNaEkrane;
+                    if (okno.pervyiStolbec < 1) okno.pervyiStolbec = 1;
                     break;
+                case 'g':
                 case 'G':
                     pereitiKElementu(m, okno);
                     break;

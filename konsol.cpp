@@ -30,18 +30,21 @@ void nastroitKonsol()
     vvod = GetStdHandle(STD_INPUT_HANDLE);
     DWORD rezhimVvoda;
     konsolnyiVvod = GetConsoleMode(vvod, &rezhimVvoda) != 0;
-    if (GetConsoleMode(vyvod, &rezhimVyvoda))
+    if (!GetConsoleMode(vyvod, &rezhimVyvoda)) return;
+
+    kodovayaStranica = GetConsoleOutputCP();
+    SetConsoleOutputCP(CP_UTF8);
+    if (konsolnyiVvod)
     {
-        kodovayaStranica = GetConsoleOutputCP();
-        SetConsoleOutputCP(CP_UTF8);
-        terminal = konsolnyiVvod &&
-            SetConsoleMode(vyvod, rezhimVyvoda | ENABLE_PROCESSED_OUTPUT |
-                           ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+        DWORD novyiRezhim = rezhimVyvoda | ENABLE_PROCESSED_OUTPUT |
+                            ENABLE_VIRTUAL_TERMINAL_PROCESSING;
+        terminal = SetConsoleMode(vyvod, novyiRezhim) != 0;
     }
 #else
+    if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) return;
     const char* tip = getenv("TERM");
-    terminal = isatty(STDIN_FILENO) && isatty(STDOUT_FILENO) &&
-        tip && string(tip) != "dumb";
+    if (tip != nullptr && string(tip) != "dumb")
+        terminal = true;
 #endif
 }
 
@@ -121,33 +124,42 @@ void ubratStrokuKomand(const char* panel)
     if (terminal && panel) cout << "\033[J";
 }
 
+#ifdef _WIN32
+// Windows отдаёт строку в UTF-16, остальная программа работает с UTF-8.
+static bool prochitatStrokuWindows(string& stroka)
+{
+    cout.flush();
+
+    wstring shirokaya;
+    wchar_t bufer[256];
+    DWORD prochitano;
+    do
+    {
+        if (!ReadConsoleW(vvod, bufer, 256, &prochitano, nullptr) || prochitano == 0)
+            return false;
+        shirokaya.append(bufer, prochitano);
+    } while (shirokaya.back() != L'\n');
+
+    shirokaya.pop_back();
+    if (!shirokaya.empty() && shirokaya.back() == L'\r')
+        shirokaya.pop_back();
+
+    int dlina = static_cast<int>(shirokaya.size());
+    int bajtov = WideCharToMultiByte(CP_UTF8, 0, shirokaya.data(), dlina,
+                                    nullptr, 0, nullptr, nullptr);
+    stroka.resize(bajtov);
+    if (bajtov > 0)
+        WideCharToMultiByte(CP_UTF8, 0, shirokaya.data(), dlina,
+                            stroka.data(), bajtov, nullptr, nullptr);
+    return true;
+}
+#endif
+
 bool prochitatStroku(string& stroka)
 {
 #ifdef _WIN32
-    if (konsolnyiVvod)
-    {
-        cout.flush();
-        wstring shirokaya;
-        wchar_t bufer[256];
-        DWORD prochitano;
-        do
-        {
-            if (!ReadConsoleW(vvod, bufer, 256, &prochitano, nullptr) || prochitano == 0)
-                return false;
-            shirokaya.append(bufer, prochitano);
-        } while (shirokaya.back() != L'\n');
-
-        shirokaya.pop_back();
-        if (!shirokaya.empty() && shirokaya.back() == L'\r') shirokaya.pop_back();
-        int dlina = static_cast<int>(shirokaya.size());
-        int bajtov = WideCharToMultiByte(CP_UTF8, 0, shirokaya.data(), dlina,
-                                        nullptr, 0, nullptr, nullptr);
-        stroka.resize(bajtov);
-        if (bajtov > 0)
-            WideCharToMultiByte(CP_UTF8, 0, shirokaya.data(), dlina,
-                                stroka.data(), bajtov, nullptr, nullptr);
-        return true;
-    }
+    if (konsolnyiVvod) return prochitatStrokuWindows(stroka);
 #endif
-    return static_cast<bool>(getline(cin, stroka));
+    if (!getline(cin, stroka)) return false;
+    return true;
 }

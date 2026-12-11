@@ -1,12 +1,28 @@
 #include "matrichka.h"
 #include "konsol.h"
-#include <algorithm>
 #include <charconv>
 #include <iomanip>
 #include <iostream>
 #include <string>
 
 using namespace std;
+
+// Записи отсортированы. Ищем первую с координатами (stroka, stolbec) или правее.
+static int pervayaZapis(const Matrichka& m, int stroka, int stolbec)
+{
+    Zapisulka koordinaty = {stroka, stolbec, 0};
+    int levo = 0;
+    int pravo = m.skolko;
+    while (levo < pravo)
+    {
+        int seredina = levo + (pravo - levo) / 2;
+        if (ranshe(m.zapisulki[seredina], koordinaty))
+            levo = seredina + 1;
+        else
+            pravo = seredina;
+    }
+    return levo;
+}
 
 void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno)
 {
@@ -16,8 +32,14 @@ void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno)
         || okno.strokNaEkrane < 1 || okno.stolbcovNaEkrane < 1)
         return;
 
-    int strok = min({okno.strokNaEkrane, Okoshko::MAX_STROK, m.strok - i0 + 1});
-    int stolbcov = min({okno.stolbcovNaEkrane, Okoshko::MAX_STOLBCOV, m.stolbcov - j0 + 1});
+    int strok = okno.strokNaEkrane;
+    if (strok > Okoshko::MAX_STROK) strok = Okoshko::MAX_STROK;
+    if (strok > m.strok - i0 + 1) strok = m.strok - i0 + 1;
+
+    int stolbcov = okno.stolbcovNaEkrane;
+    if (stolbcov > Okoshko::MAX_STOLBCOV) stolbcov = Okoshko::MAX_STOLBCOV;
+    if (stolbcov > m.stolbcov - j0 + 1) stolbcov = m.stolbcov - j0 + 1;
+
     int i1 = i0 + strok - 1;
     int j1 = j0 + stolbcov - 1;
     cout << "\nФрагмент: строки " << i0 << "–" << i1 << " из " << m.strok
@@ -25,25 +47,25 @@ void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno)
 
     string yacheiki[Okoshko::MAX_STROK][Okoshko::MAX_STOLBCOV];
     int shiriny[Okoshko::MAX_STOLBCOV];
-    fill_n(shiriny, stolbcov, 9);
+    for (int j = 0; j < stolbcov; j++)
+        shiriny[j] = 9;
 
-    // Для каждой видимой строки находим первую запись внутри окна двоичным поиском.
-    if (m.skolko > 0)
+    // Собираем видимые значения и подбираем ширину каждого столбца.
+    for (int i = i0; i <= i1; i++)
     {
-        const Zapisulka* nachalo = m.zapisulki;
-        const Zapisulka* konec = nachalo + m.skolko;
-        for (int i = i0; i <= i1; ++i)
+        for (int pos = pervayaZapis(m, i, j0); pos < m.skolko; pos++)
         {
-            const Zapisulka* zapis = lower_bound(nachalo, konec, Zapisulka{i, j0, 0}, ranshe);
-            for (; zapis != konec && zapis->stroka == i && zapis->stolbec <= j1; ++zapis)
-            {
-                char cifry[32];
-                auto chislo = to_chars(cifry, cifry + sizeof(cifry), zapis->znachenie);
-                int j = zapis->stolbec - j0;
-                string& yacheika = yacheiki[i - i0][j];
-                yacheika.assign(cifry, chislo.ptr);
-                shiriny[j] = max(shiriny[j], 1 + static_cast<int>(yacheika.size()));
-            }
+            const Zapisulka& zapis = m.zapisulki[pos];
+            if (zapis.stroka != i || zapis.stolbec > j1) break;
+
+            char cifry[32];
+            auto chislo = to_chars(cifry, cifry + sizeof(cifry), zapis.znachenie);
+            int j = zapis.stolbec - j0;
+            string& yacheika = yacheiki[i - i0][j];
+            yacheika.assign(cifry, chislo.ptr);
+
+            int shirina = 1 + static_cast<int>(yacheika.size());
+            if (shirina > shiriny[j]) shiriny[j] = shirina;
         }
     }
 
@@ -59,8 +81,10 @@ void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno)
         for (int j = j0; j <= j1; ++j)
         {
             const string& yacheika = yacheiki[i - i0][j - j0];
-            cout << cvet(yacheika.empty() ? Priglushennyi : Belyi)
-                 << setw(shiriny[j - j0]) << (yacheika.empty() ? "0" : yacheika);
+            if (yacheika.empty())
+                cout << cvet(Priglushennyi) << setw(shiriny[j - j0]) << '0';
+            else
+                cout << cvet(Belyi) << setw(shiriny[j - j0]) << yacheika;
         }
         cout << '\n';
     }
