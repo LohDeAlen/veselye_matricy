@@ -1,8 +1,10 @@
 #include "matrichka.h"
 #include "dialog.h"
 #include "konsol.h"
+#include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <new>
 #include <sstream>
 
@@ -281,11 +283,20 @@ static void vyvestiVerdikt(const Verdikt& v)
     cout << v.soobshchenie << endl;
 }
 
+static float sprositZnachenie(const string& tekst, float minimum, float maksimum)
+{
+    double x;
+    while (!chislo(vopros(tekst), x) || x < minimum || x > maksimum)
+        cout << "Введите число от " << minimum << " до " << maksimum << ".\n";
+    return static_cast<float>(x);
+}
+
 static Verdikt sprositGeneraciyu(Matrichka& m)
 {
     Receptik r = {};
     r.strok = celoe("Число строк: ", 1, MAX_RAZMER);
     r.stolbcov = celoe("Число столбцов: ", 1, MAX_RAZMER);
+    int skolko;
     while (true)
     {
         if (!chislo(vopros("Плотность в процентах (0–10): "), r.plotnost)
@@ -294,10 +305,27 @@ static Verdikt sprositGeneraciyu(Matrichka& m)
             cout << "Введите число от 0 до 10.\n";
             continue;
         }
-        Verdikt v = kidaemKubiki(r, m);
-        if (v.nastroenie != NeVlezaet && v.nastroenie != NeRazrezhennaya)
-            return v;
+        Verdikt v = skolkoGenerirovat(r, skolko);
+        if (v.nastroenie == Otlichno) break;
         vyvestiVerdikt(v);
+    }
+
+    float granica = numeric_limits<float>::max();
+    r.minimum = sprositZnachenie("Минимальное значение: ", -granica, nextafterf(granica, 0));
+    while (true)
+    {
+        r.maksimum = sprositZnachenie("Максимальное значение: ", -granica, granica);
+        if (r.maksimum <= r.minimum)
+        {
+            cout << "Максимальное значение должно быть больше минимального.\n";
+            continue;
+        }
+        if (skolko > 0 && r.minimum > -EPS && r.maksimum < EPS)
+        {
+            cout << "Для непустой матрицы диапазон должен содержать значение с модулем от 1e-6.\n";
+            continue;
+        }
+        return kidaemKubiki(r, m);
     }
 }
 

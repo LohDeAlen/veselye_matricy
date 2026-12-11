@@ -62,6 +62,8 @@ struct Receptik
     int strok;
     int stolbcov;
     double plotnost;
+    float minimum;
+    float maksimum;
 };
 
 struct Verdikt
@@ -76,6 +78,7 @@ void otpuskaemNaVolyu(Matrichka& m);
 void pereezzhaem(Matrichka& otkuda, Matrichka& kuda);
 Verdikt nabivaemRuchkami(Matrichka& m);
 Verdikt tyanemIzFaila(const std::string& put, Matrichka& m);
+Verdikt skolkoGenerirovat(const Receptik& recept, int& skolko);
 Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m);
 void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno);
 

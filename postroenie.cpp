@@ -197,7 +197,7 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
     }
 }
 
-Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
+Verdikt skolkoGenerirovat(const Receptik& recept, int& skolko)
 {
     int n = recept.strok;
     int p = recept.stolbcov;
@@ -213,7 +213,49 @@ Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
         return {NeVlezaet, 0, "Слишком много записей. Введите меньший процент."};
     if (k > limitZapisei(n, p))
         return {NeRazrezhennaya, 0, "После округления плотность больше 10 %. Введите меньший процент."};
+    skolko = static_cast<int>(k);
+    return {Otlichno, 0, ""};
+}
 
+// Выбираем число из допустимых частей диапазона за порогом нуля.
+static float sluchainoeZnachenie(mt19937_64& d, float minimum, float maksimum)
+{
+    double konecOtricatelnyh = min(maksimum, -EPS);
+    double nachaloPolozhitelnyh = max(minimum, EPS);
+    double otricatelnye = max(0.0, konecOtricatelnyh - minimum);
+    double polozhitelnye = max(0.0, maksimum - nachaloPolozhitelnyh);
+
+    if (otricatelnye + polozhitelnye == 0)
+    {
+        // Иногда из всего диапазона допустимы только его концы.
+        if (minimum > -EPS) return maksimum;
+        if (maksimum < EPS) return minimum;
+        if (uniform_int_distribution<int>(0, 1)(d) == 0) return minimum;
+        return maksimum;
+    }
+
+    double otstup = uniform_real_distribution<double>(0, otricatelnye + polozhitelnye)(d);
+    if (polozhitelnye == 0 || otstup < otricatelnye)
+        return static_cast<float>(min(konecOtricatelnyh, minimum + otstup));
+
+    double znachenie = nachaloPolozhitelnyh + (otstup - otricatelnye);
+    return static_cast<float>(min(static_cast<double>(maksimum), znachenie));
+}
+
+Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
+{
+    int k;
+    Verdikt v = skolkoGenerirovat(recept, k);
+    if (v.nastroenie != Otlichno) return v;
+
+    if (!isfinite(recept.minimum) || !isfinite(recept.maksimum) || recept.minimum >= recept.maksimum)
+        return {ChushVvel, 0, "Проверьте минимальное и максимальное значения."};
+    if (k > 0 && recept.minimum > -EPS && recept.maksimum < EPS)
+        return {ChushVvel, 0, "В диапазоне нет ненулевых значений."};
+
+    int n = recept.strok;
+    int p = recept.stolbcov;
+    long long vsego = 1LL * n * p;
     try
     {
         auto start = chrono::steady_clock::now();
@@ -223,7 +265,6 @@ Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
         // Датчик запускается от текущего времени при первой генерации.
         static mt19937_64 d(chrono::system_clock::now().time_since_epoch().count());
         uniform_int_distribution<long long> sluchainayaPoziciya(0, vsego - 1);
-        uniform_int_distribution<int> sluchainoeZnachenie(1, 9);
 
         zapisi.reset(new Zapisulka[k]);
         unordered_set<long long> zanyato;
@@ -238,7 +279,7 @@ Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
 
             int stroka = static_cast<int>(pos / p) + 1;
             int stolbec = static_cast<int>(pos % p) + 1;
-            float znachenie = static_cast<float>(sluchainoeZnachenie(d));
+            float znachenie = sluchainoeZnachenie(d, recept.minimum, recept.maksimum);
             zapisi[i] = {stroka, stolbec, znachenie};
             i++;
         }
