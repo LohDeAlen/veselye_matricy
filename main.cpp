@@ -1,10 +1,8 @@
 #include "matrichka.h"
 #include "dialog.h"
 #include "konsol.h"
-#include <cmath>
 #include <iomanip>
 #include <iostream>
-#include <limits>
 #include <new>
 #include <sstream>
 
@@ -277,67 +275,30 @@ static void ekranProsmotra(const Polochka polki[])
     }
 }
 
-static double drobnoe(const string& tekst, double minimum, double maksimum)
-{
-    double x;
-    while (!chislo(vopros(tekst), x) || x < minimum || x > maksimum)
-        cout << "Введите число от " << minimum << " до " << maksimum << ".\n";
-    return x;
-}
-
-static Receptik sprositRecept()
-{
-    Receptik r = {};
-    r.strok = celoe("Число строк: ", 1, MAX_RAZMER);
-    r.stolbcov = celoe("Число столбцов: ", 1, MAX_RAZMER);
-    int limit = limitZapisei(r.strok, r.stolbcov);
-    int sposob = celoe("Задать [1] число элементов или [2] плотность: ", 1, 2);
-    long long k;
-    if (sposob == 1)
-    {
-        r.skolko = celoe("Число ненулевых (до " + to_string(limit) + "): ", 0, limit);
-        k = r.skolko;
-    }
-    else
-    {
-        do
-        {
-            r.plotnost = drobnoe("Плотность в процентах: ", 0, 10);
-            k = llround(1LL * r.strok * r.stolbcov * r.plotnost / 100);
-            if (k > limit)
-                cout << "После округления получается больше " << limit << " записей.\n";
-        } while (k > limit);
-    }
-    double granica = numeric_limits<float>::max();
-    r.minimum = drobnoe("Минимальное значение: ", -granica, nextafterf(granica, 0));
-    while (true)
-    {
-        r.maksimum = drobnoe("Максимальное значение: ", -granica, granica);
-        if (r.maksimum > r.minimum && (!k || r.minimum <= -EPS || r.maksimum >= EPS))
-            break;
-        cout << "Верхняя граница должна превышать нижнюю. Для непустой матрицы\n"
-             << "диапазон должен содержать хотя бы одно значение с модулем от 1e-6.\n";
-    }
-    while (true)
-    {
-        string s = vopros("Зерно датчика (Enter — выбрать автоматически): ");
-        if (s.empty()) break;
-        istringstream in(s);
-        char lishnee;
-        if (s[0] != '-' && in >> r.zerno && !(in >> lishnee))
-        {
-            r.svoyoZerno = true;
-            break;
-        }
-        cout << "Введите целое без знака до " << numeric_limits<unsigned int>::max() << ".\n";
-    }
-    return r;
-}
-
 static void vyvestiVerdikt(const Verdikt& v)
 {
     if (v.strokaFaila > 0) cout << "Строка файла " << v.strokaFaila << ". ";
     cout << v.soobshchenie << endl;
+}
+
+static Verdikt sprositGeneraciyu(Matrichka& m)
+{
+    Receptik r = {};
+    r.strok = celoe("Число строк: ", 1, MAX_RAZMER);
+    r.stolbcov = celoe("Число столбцов: ", 1, MAX_RAZMER);
+    while (true)
+    {
+        if (!chislo(vopros("Плотность в процентах (0–10): "), r.plotnost)
+            || r.plotnost < 0 || r.plotnost > 10)
+        {
+            cout << "Введите число от 0 до 10.\n";
+            continue;
+        }
+        Verdikt v = kidaemKubiki(r, m);
+        if (v.nastroenie != NeVlezaet && v.nastroenie != NeRazrezhennaya)
+            return v;
+        vyvestiVerdikt(v);
+    }
 }
 
 static void postroit(int nomer, Polochka& polka)
@@ -357,7 +318,7 @@ static void postroit(int nomer, Polochka& polka)
         } while (podtverdit("Повторить ввод имени файла (д/н)? "));
         if (v.nastroenie != Otlichno) return;
     }
-    else v = kidaemKubiki(sprositRecept(), polka.matrichka);
+    else v = sprositGeneraciyu(polka.matrichka);
 
     if (v.nastroenie == Otlichno)
     {

@@ -197,73 +197,54 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
     }
 }
 
-// Выбираем равномерно из частей диапазона, лежащих за порогом нуля.
-static float sluchainoeZnachenie(mt19937& d, float minimum, float maksimum)
-{
-    double lev = min(maksimum, -EPS);
-    double prav = max(minimum, EPS);
-    double minus = max(0.0, lev - minimum);
-    double plyus = max(0.0, maksimum - prav);
-    if (minus + plyus == 0)
-    {
-        if (minimum <= -EPS && maksimum >= EPS)
-            return uniform_int_distribution<int>(0, 1)(d) ? EPS : -EPS;
-        if (minimum <= -EPS) return minimum;
-        return maksimum;
-    }
-    double x = uniform_real_distribution<double>(0, minus + plyus)(d);
-    if (x < minus) return min(static_cast<float>(lev), static_cast<float>(minimum + x));
-    return min(maksimum, static_cast<float>(prav + (x - minus)));
-}
-
 Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
 {
-    int n = recept.strok, p = recept.stolbcov;
-    if (!razmerVNorme(n) || !razmerVNorme(p) || recept.skolko < 0
-        || !isfinite(recept.plotnost) || recept.plotnost < 0 || recept.plotnost > 100
-        || !isfinite(recept.minimum) || !isfinite(recept.maksimum)
-        || recept.minimum >= recept.maksimum)
+    int n = recept.strok;
+    int p = recept.stolbcov;
+    if (!razmerVNorme(n) || !razmerVNorme(p)
+        || !isfinite(recept.plotnost) || recept.plotnost < 0)
         return {ChushVvel, 0, "Проверьте параметры генерации."};
-    long long vsego = 1LL * n * p;
-    if (recept.skolko == 0 && recept.plotnost > 10)
+    if (recept.plotnost > 10)
         return {NeRazrezhennaya, 0, "Плотность больше 10 %."};
-    long long k = recept.skolko;
-    if (k == 0) k = llround(vsego * recept.plotnost / 100);
-    if (k > MAX_ZAPISEI) return {NeVlezaet, 0, "Слишком много записей."};
-    if (k > limitZapisei(n, p)) return {NeRazrezhennaya, 0, "Плотность больше 10 %."};
-    if (k && recept.minimum > -EPS && recept.maksimum < EPS)
-        return {ChushVvel, 0, "В диапазоне нет ненулевых значений."};
+
+    long long vsego = 1LL * n * p;
+    long long k = llround(vsego * recept.plotnost / 100);
+    if (k > MAX_ZAPISEI)
+        return {NeVlezaet, 0, "Слишком много записей. Введите меньший процент."};
+    if (k > limitZapisei(n, p))
+        return {NeRazrezhennaya, 0, "После округления плотность больше 10 %. Введите меньший процент."};
+
     try
     {
         auto start = chrono::steady_clock::now();
-        unsigned int zerno = recept.zerno;
-        if (!recept.svoyoZerno)
-            zerno = static_cast<unsigned int>(chrono::high_resolution_clock::now().time_since_epoch().count());
-        mt19937 d(zerno);
         unique_ptr<Zapisulka[]> zapisi;
-        if (k > 0) zapisi.reset(new Zapisulka[k]);
+        if (k == 0) return zavershit(m, n, p, 0, 0, zapisi);
+
+        // Датчик запускается от текущего времени при первой генерации.
+        static mt19937_64 d(chrono::system_clock::now().time_since_epoch().count());
+        uniform_int_distribution<long long> sluchainayaPoziciya(0, vsego - 1);
+        uniform_int_distribution<int> sluchainoeZnachenie(1, 9);
+
+        zapisi.reset(new Zapisulka[k]);
         unordered_set<long long> zanyato;
         zanyato.reserve(k);
         int i = 0;
-        // Алгоритм Флойда: добавляем по одной новой позиции на каждом шаге.
-        for (long long j = vsego - k; j < vsego; ++j)
+        // Выбираем позиции случайно и пропускаем те, которые уже заняты.
+        while (i < k)
         {
             if (i % 4096 == 0) proveritVremya(start);
-            long long pos = uniform_int_distribution<long long>(0, j)(d);
-            if (!zanyato.insert(pos).second)
-            {
-                pos = j;
-                zanyato.insert(pos);
-            }
-            zapisi[i++] = {int(pos / p + 1), int(pos % p + 1),
-                           sluchainoeZnachenie(d, recept.minimum, recept.maksimum)};
+            long long pos = sluchainayaPoziciya(d);
+            if (!zanyato.insert(pos).second) continue;
+
+            int stroka = static_cast<int>(pos / p) + 1;
+            int stolbec = static_cast<int>(pos % p) + 1;
+            float znachenie = static_cast<float>(sluchainoeZnachenie(d));
+            zapisi[i] = {stroka, stolbec, znachenie};
+            i++;
         }
-        if (k > 1) sort(zapisi.get(), zapisi.get() + k, ranshe);
+        if (i > 1) sort(zapisi.get(), zapisi.get() + i, ranshe);
         proveritVremya(start);
-        string itog = "Начальное значение датчика: " + to_string(zerno);
-        Verdikt v = zavershit(m, n, p, i, i, zapisi);
-        v.soobshchenie.swap(itog);
-        return v;
+        return zavershit(m, n, p, i, i, zapisi);
     }
     catch (Nastroenie oshibka)
     {

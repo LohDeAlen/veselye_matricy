@@ -61,12 +61,7 @@ struct Receptik
 {
     int strok;
     int stolbcov;
-    int skolko;
     double plotnost;
-    float minimum;
-    float maksimum;
-    bool svoyoZerno;
-    unsigned int zerno;
 };
 
 struct Verdikt
