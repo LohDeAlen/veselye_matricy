@@ -1,16 +1,15 @@
 #include "matrichka.h"  // структуры матрицы, лимиты и передача массива в слот
-#include "dialog.h"     // вопросы, разбор чисел и команды назад и выход
+#include "dialog.h"     // вопросы, проверка полей в строке и команды назад и выход
 #include <algorithm>    // min и max для границ, copy_n для копирования, sort для сортировки
-#include <chrono>       // steady_clock для проверки времени, system_clock для запуска датчика
-#include <cctype>       // isspace проверяет пробел, табуляцию и другие пробельные символы
+#include <chrono>       // steady_clock для проверки лимита времени
 #include <cmath>        // fabs для модуля, isfinite для проверки числа, llround для округления
+#include <cstdlib>      // rand и srand для случайных позиций и значений
+#include <ctime>        // time даёт текущее время для запуска генератора
 #include <filesystem>   // u8path для имён файлов в utf-8 и filesystem_error для ошибок пути
 #include <fstream>      // ifstream открывает файл для чтения
 #include <iostream>     // cout выводит подсказки и ошибки
 #include <limits>       // numeric_limits подсказывает самое большое значение float
 #include <new>          // bad_alloc сообщает, что память выделить не удалось
-#include <random>       // mt19937_64 и равномерные распределения для позиций и значений
-#include <sstream>      // istringstream читает числа из уже полученной строки
 #include <unordered_set> // проверяем, попадалась ли уже выбранная позиция
 #include <vector>       // временно держим записи файла вместе с номерами строк
 
@@ -70,28 +69,26 @@ Verdikt nabivaemRuchkami(Matrichka& m)
             // нулевой номер столбца завершает ввод текущей строки
             while (k < limit)
             {
-                // вопрос читает всю строку, istringstream из <sstream> разбирает её по частям
-                istringstream in(vopros("Столбец и значение (0 — следующая строка): "));
+                // читаем ответ целиком через cin, затем разбираем номер столбца
+                string otvet = vopros("Столбец и значение (0 — следующая строка): ");
+                size_t poziciya = 0;
                 int j;
-                // после номера столбца должен быть пробел или конец строки
-                // peek смотрит на следующий символ, а isspace из <cctype> проверяет разделитель
+                // celoePole из dialog.cpp проверяет разделитель сразу после числа
                 // так 3 -5 пройдёт, а 3-5 придётся ввести заново
-                if (!(in >> j) || (!in.eof() && !isspace(in.peek()))
-                    || (j != 0 && (j <= pred || j > p)))
+                if (!celoePole(otvet, poziciya, j) || (j != 0 && (j <= pred || j > p)))
                 {
                     cout << "Проверьте номер и порядок столбцов.\n";
                     continue;
                 }
-                string ostatok;
-                // после номера читаем остаток строки со значением
-                getline(in, ostatok);
                 if (j == 0)
                 {
                     // для перехода к другой строке достаточно одиночного нуля
-                    if (ostatok.find_first_not_of(" \t") == string::npos) break;
+                    if (konecStroki(otvet, poziciya)) break;
                     cout << "Для перехода введите только 0.\n";
                     continue;
                 }
+                // substr берёт часть строки, которая осталась после столбца
+                string ostatok = otvet.substr(poziciya);
                 double x;
                 // chislo из dialog.cpp проверяет число, fabs из <cmath> берёт его модуль
                 // если ответ некорректен или число слишком велико для float, повторяем только этот вопрос
@@ -148,13 +145,6 @@ struct StrokaFaila
     int nomer;
 };
 
-// между числами ждём пробел или табуляцию
-static bool razdelitel(istream& in)
-{
-    // peek смотрит на следующий символ и оставляет его для следующего чтения
-    return in.peek() == ' ' || in.peek() == '\t';
-}
-
 // читаем файл во временные записи и проверяем их до замены матрицы
 Verdikt tyanemIzFaila(const string& put, Matrichka& m)
 {
@@ -178,14 +168,14 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
             size_t nach = s.find_first_not_of(" \t\r");
             // пропускаем пустые строки и комментарии после знака #
             if (nach == string::npos || s[nach] == '#') continue;
-            istringstream in(s);
-            char lishnee;
+            size_t poziciya = nach;
             // первая строка с данными задаёт размеры и количество записей
             if (n == 0)
             {
                 // проверяем три целых числа и разделители между ними
-                if (!(in >> n) || !razdelitel(in) || !(in >> p)
-                    || !razdelitel(in) || !(in >> k) || in >> lishnee || !razmerVNorme(n)
+                if (!celoePole(s, poziciya, n) || !razdelitel(s, poziciya)
+                    || !celoePole(s, poziciya, p) || !razdelitel(s, poziciya)
+                    || !celoePole(s, poziciya, k) || !konecStroki(s, poziciya) || !razmerVNorme(n)
                     || !razmerVNorme(p) || k < 0)
                     return {FailKrivoi, nomer, "Ошибка заголовка n m k."};
                 // сначала проверяем общий лимит записей, потом процент заполнения
@@ -202,9 +192,10 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
             if ((int)stroki.size() == k)
                 return {FailKrivoi, nomer, "Лишняя запись после k строк."};
             // теперь ждём координаты в пределах матрицы и конечное значение
-            if (!(in >> z.stroka) || !razdelitel(in) || !(in >> z.stolbec)
-                || !razdelitel(in) || !(in >> z.znachenie) || in >> lishnee
-                || !isfinite(z.znachenie) || z.stroka < 1 || z.stroka > n
+            if (!celoePole(s, poziciya, z.stroka) || !razdelitel(s, poziciya)
+                || !celoePole(s, poziciya, z.stolbec) || !razdelitel(s, poziciya)
+                || !drobnoePole(s, poziciya, z.znachenie) || !konecStroki(s, poziciya)
+                || z.stroka < 1 || z.stroka > n
                 || z.stolbec < 1 || z.stolbec > p)
                 return {FailKrivoi, nomer, "Проверьте номера и значение элемента."};
             stroki.push_back({z, nomer});
@@ -291,8 +282,28 @@ Verdikt skolkoGenerirovat(const Receptik& recept, int& skolko)
     return {Otlichno, 0, ""};
 }
 
+// склеиваем столько результатов rand, сколько нужно для всех номеров ячеек
+static long long sluchainayaPoziciya(long long vsego)
+{
+    const long long osnova = 1LL + RAND_MAX;
+    long long granica = osnova;
+    while (granica < vsego)
+        granica *= osnova;
+
+    // отбрасываем неполный диапазон, чтобы остаток не добавлял перекос
+    long long limit = granica - granica % vsego;
+    long long nomer;
+    do
+    {
+        nomer = rand();
+        for (long long razryad = osnova; razryad < granica; razryad *= osnova)
+            nomer = nomer * osnova + rand();
+    } while (nomer >= limit);
+    return nomer % vsego;
+}
+
 // берём число из отрицательной или положительной части диапазона за порогом нуля
-static float sluchainoeZnachenie(mt19937_64& d, float minimum, float maksimum)
+static float sluchainoeZnachenie(float minimum, float maksimum)
 {
     double konecOtricatelnyh = min(maksimum, -EPS);
     double nachaloPolozhitelnyh = max(minimum, EPS);
@@ -302,15 +313,16 @@ static float sluchainoeZnachenie(mt19937_64& d, float minimum, float maksimum)
     if (otricatelnye + polozhitelnye == 0)
     {
         // иногда из всего диапазона подходят только крайние значения
-        // если подходят оба конца, равномерное распределение из <random> выбирает один
+        // если подходят оба конца, rand из <cstdlib> помогает выбрать один
         if (minimum > -EPS) return maksimum;
         if (maksimum < EPS) return minimum;
-        if (uniform_int_distribution<int>(0, 1)(d) == 0) return minimum;
+        if (rand() < (RAND_MAX + 1.0) / 2) return minimum;
         return maksimum;
     }
 
-    // выбираем отступ по общей длине двух частей диапазона
-    double otstup = uniform_real_distribution<double>(0, otricatelnye + polozhitelnye)(d);
+    // из rand получаем долю от нуля до единицы и растягиваем её на нужный диапазон
+    double dolya = rand() / (RAND_MAX + 1.0);
+    double otstup = dolya * (otricatelnye + polozhitelnye);
     // короткий отступ попадает в отрицательную часть, остальное в положительную
     if (polozhitelnye == 0 || otstup < otricatelnye)
         return static_cast<float>(min(konecOtricatelnyh, minimum + otstup));
@@ -343,9 +355,13 @@ Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
         // при нуле процентов или округлении до нуля сразу отдаём пустую матрицу
         if (k == 0) return zavershit(m, n, p, 0, 0, zapisi);
 
-        // при первой генерации запускаем датчик от текущего времени
-        static mt19937_64 d(chrono::system_clock::now().time_since_epoch().count());
-        uniform_int_distribution<long long> sluchainayaPoziciya(0, vsego - 1);
+        // time из <ctime> задаёт начальное значение rand один раз за запуск программы
+        static bool zapushchen = false;
+        if (!zapushchen)
+        {
+            srand(static_cast<unsigned int>(time(nullptr)));
+            zapushchen = true;
+        }
 
         zapisi = new Zapisulka[k];
         // unordered_set хранит выбранные номера, резервируем место заранее
@@ -357,14 +373,14 @@ Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
         {
             // отслеживаем время через каждые 4096 готовых записей
             if (i % 4096 == 0) proveritVremya(start);
-            long long pos = sluchainayaPoziciya(d);
+            long long pos = sluchainayaPoziciya(vsego);
             // insert возвращает false во втором поле, если номер уже был в наборе
             if (!zanyato.insert(pos).second) continue;
 
             // деление и остаток превращают номер ячейки в строку и столбец
             int stroka = static_cast<int>(pos / p) + 1;
             int stolbec = static_cast<int>(pos % p) + 1;
-            float znachenie = sluchainoeZnachenie(d, recept.minimum, recept.maksimum);
+            float znachenie = sluchainoeZnachenie(recept.minimum, recept.maksimum);
             zapisi[i] = {stroka, stolbec, znachenie};
             i++;
         }

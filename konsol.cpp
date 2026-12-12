@@ -1,5 +1,5 @@
-#include "konsol.h" // цвета, команды терминала и интерфейс чтения строки
-#include <iostream> // cin и cout для ввода и вывода
+#include "konsol.h" // цвета и команды терминала
+#include <iostream> // cout выводит команды оформления
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -19,9 +19,8 @@ static bool terminal = false;
 #ifdef _WIN32
 // запоминаем настройки windows, чтобы вернуть их при выходе
 static HANDLE vyvod = INVALID_HANDLE_VALUE;
-static HANDLE vvod = INVALID_HANDLE_VALUE;
-static bool konsolnyiVvod = false;
-static UINT kodovayaStranica = 0;
+static UINT kodovayaStranicaVvoda = 0;
+static UINT kodovayaStranicaVyvoda = 0;
 static DWORD rezhimVyvoda = 0;
 #endif
 
@@ -30,13 +29,19 @@ void nastroitKonsol()
 #ifdef _WIN32
     // находим консоль windows и включаем utf-8 и ansi-команды
     vyvod = GetStdHandle(STD_OUTPUT_HANDLE);
-    vvod = GetStdHandle(STD_INPUT_HANDLE);
+    HANDLE vvod = GetStdHandle(STD_INPUT_HANDLE);
     DWORD rezhimVvoda;
-    konsolnyiVvod = GetConsoleMode(vvod, &rezhimVvoda) != 0;
+    bool konsolnyiVvod = GetConsoleMode(vvod, &rezhimVvoda) != 0;
+    if (konsolnyiVvod)
+    {
+        // настраиваем кодировку для обычного cin
+        kodovayaStranicaVvoda = GetConsoleCP();
+        SetConsoleCP(CP_UTF8);
+    }
     // если вывод перенаправили, системные настройки окна менять незачем
     if (!GetConsoleMode(vyvod, &rezhimVyvoda)) return;
 
-    kodovayaStranica = GetConsoleOutputCP();
+    kodovayaStranicaVyvoda = GetConsoleOutputCP();
     SetConsoleOutputCP(CP_UTF8);
     // включаем команды оформления, когда и ввод, и вывод идут через консоль
     if (konsolnyiVvod)
@@ -63,7 +68,8 @@ void zavershitKonsol()
 #ifdef _WIN32
     // через <windows.h> восстанавливаем лишь те настройки, которые удалось прочитать или изменить
     if (terminal) SetConsoleMode(vyvod, rezhimVyvoda);
-    if (kodovayaStranica != 0) SetConsoleOutputCP(kodovayaStranica);
+    if (kodovayaStranicaVvoda != 0) SetConsoleCP(kodovayaStranicaVvoda);
+    if (kodovayaStranicaVyvoda != 0) SetConsoleOutputCP(kodovayaStranicaVyvoda);
 #endif
 }
 
@@ -145,50 +151,4 @@ void podgotovitStrokuKomand(const char* panel)
 void ubratStrokuKomand(const char* panel)
 {
     if (terminal && panel) cout << "\033[J";
-}
-
-#ifdef _WIN32
-// в windows читаем строку кусочками и переводим её из utf-16 в utf-8
-static bool prochitatStrokuWindows(string& stroka)
-{
-    // перед системным чтением сразу выводим вопрос из буфера cout
-    cout.flush();
-
-    wstring shirokaya;
-    wchar_t bufer[256];
-    DWORD prochitano;
-    // вызов из <windows.h> даёт до 256 символов за раз, читаем до перевода строки
-    do
-    {
-        if (!ReadConsoleW(vvod, bufer, 256, &prochitano, nullptr) || prochitano == 0)
-            return false;
-        shirokaya.append(bufer, prochitano);
-    } while (shirokaya.back() != L'\n');
-
-    // сначала убираем перевод строки, затем убираем возврат каретки, если он пришёл
-    shirokaya.pop_back();
-    if (!shirokaya.empty() && shirokaya.back() == L'\r')
-        shirokaya.pop_back();
-
-    int dlina = static_cast<int>(shirokaya.size());
-    // первый вызов из <windows.h> считает длину utf-8, второй заполняет готовую строку
-    int bajtov = WideCharToMultiByte(CP_UTF8, 0, shirokaya.data(), dlina,
-                                    nullptr, 0, nullptr, nullptr);
-    stroka.resize(bajtov);
-    if (bajtov > 0)
-        WideCharToMultiByte(CP_UTF8, 0, shirokaya.data(), dlina,
-                            stroka.data(), bajtov, nullptr, nullptr);
-    return true;
-}
-#endif
-
-// для консоли windows используем её ввод, в остальных случаях читаем через getline
-bool prochitatStroku(string& stroka)
-{
-#ifdef _WIN32
-    if (konsolnyiVvod) return prochitatStrokuWindows(stroka);
-#endif
-    // getline из <string> читает строку из стандартного потока cin
-    if (!getline(cin, stroka)) return false;
-    return true;
 }

@@ -2,11 +2,10 @@
 #include "dialog.h"     // читаем команды, целые и дробные числа, спрашиваем подтверждение
 #include "konsol.h"     // рисуем цвета, полосы и шапки в терминале
 #include <cmath>        // nextafterf находит соседнее число float
-#include <iomanip>     // setprecision задаёт точность процента заполнения
+#include <cstdio>      // snprintf готовит текст процента заполнения
 #include <iostream>    // cout печатает меню и сообщения
 #include <limits>      // numeric_limits даёт границы значений float
 #include <new>         // bad_alloc ловим при нехватке памяти
-#include <sstream>     // istringstream читает координаты, ostringstream формирует строку процента
 
 using namespace std;
 
@@ -200,12 +199,13 @@ static void pereitiKElementu(const Matrichka& m, Okoshko& okno)
         // переспрашиваем координаты, пока не получим допустимую пару
         while (true)
         {
-            istringstream in(vopros("Строка и столбец (i j, B — отмена): "));
+            string otvet = vopros("Строка и столбец (i j, B — отмена): ");
+            size_t poziciya = 0;
             int i, j;
-            char lishnee;
-            // поток из <sstream> читает два целых с разделителем и отсекает лишние символы
-            if (in >> i && (in.peek() == ' ' || in.peek() == '\t')
-                && in >> j && !(in >> lishnee) && i >= 1 && i <= m.strok
+            // из ответа читаем два целых через пробел и проверяем конец строки
+            if (celoePole(otvet, poziciya, i) && razdelitel(otvet, poziciya)
+                && celoePole(otvet, poziciya, j) && konecStroki(otvet, poziciya)
+                && i >= 1 && i <= m.strok
                 && j >= 1 && j <= m.stolbcov)
             {
                 okno.pervayaStroka = i;
@@ -253,12 +253,11 @@ static void ekranProsmotra(const Polochka polki[])
     const Matrichka& m = polka.matrichka;
     // считаем плотность всей матрицы и показываем даже очень маленький процент
     double plotnost = 100.0 * m.skolko / (1LL * m.strok * m.stolbcov);
-    ostringstream proc;
+    char proc[32];
     // для обычных процентов ставим два знака, для крошечных оставляем гибкий формат
-    if (plotnost == 0 || plotnost >= 0.01) proc << fixed << setprecision(2);
-    else proc << setprecision(3);
-    proc << plotnost;
-    string procent = proc.str();
+    if (plotnost == 0 || plotnost >= 0.01) snprintf(proc, sizeof(proc), "%.2f", plotnost);
+    else snprintf(proc, sizeof(proc), "%.3g", plotnost);
+    string procent = proc;
     size_t tochka = procent.find('.');
     // в подписи процента используем привычную десятичную запятую
     if (tochka != string::npos) procent[tochka] = ',';

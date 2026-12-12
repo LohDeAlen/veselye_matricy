@@ -1,8 +1,10 @@
 #include "dialog.h"  // команды выхода и функции для вопросов
-#include "konsol.h"  // читаем строку в терминале и рисуем полосу команд
-#include <iostream> // cout выводит вопросы и справку
-#include <sstream>   // istringstream разбирает ответ на числа
-#include <cmath>     // isfinite проверяет, что число конечное
+#include "konsol.h"  // рисуем полосу команд
+#include <iostream> // cin читает ответы, cout выводит вопросы и справку
+#include <cstdlib>  // strtol, strtof и strtod превращают текст в числа
+#include <cerrno>   // errno и erange нужны для проверки слишком большого целого
+#include <climits>  // границы значений int
+#include <cmath>    // isfinite проверяет, что число конечное
 
 using namespace std;
 
@@ -50,7 +52,7 @@ static void sprositOVyhode()
     {
         cout << "Матрицы в памяти будут потеряны. Выйти (д/н)? ";
         // если ввода больше нет или ответ да, передаём команду выхода в меню
-        if (!prochitatStroku(otvet) || da(otvet)) throw Vyhod;
+        if (!getline(cin, otvet) || da(otvet)) throw Vyhod;
         // ответ нет возвращает нас к тому вопросу, на котором нажали q
         if (net(otvet)) return;
     }
@@ -66,7 +68,7 @@ string vopros(const string& tekst, bool vyborSlota, const char* panel)
         // konsol.cpp рисует подсказку под вопросом, после ответа убираем её
         podgotovitStrokuKomand(panel);
         cout << tekst;
-        if (!prochitatStroku(s)) throw Vyhod;
+        if (!getline(cin, s)) throw Vyhod;
         ubratStrokuKomand(panel);
         ubratProbely(s);
 
@@ -108,23 +110,84 @@ int celoe(const string& tekst, int minimum, int maksimum, const char* panel)
     // повторяем вопрос, пока ответ нельзя принять как целое число
     while (true)
     {
-        istringstream in(vopros(tekst, false, panel));
+        string otvet = vopros(tekst, false, panel);
+        size_t poziciya = 0;
         int x;
-        char lishnee;
         // число должно входить в диапазон, после него допускаются только пробелы
-        if (in >> x && !(in >> lishnee) && x >= minimum && x <= maksimum)
+        if (celoePole(otvet, poziciya, x) && konecStroki(otvet, poziciya)
+            && x >= minimum && x <= maksimum)
             return x;
         cout << "Введите целое число от " << minimum << " до " << maksimum << ".\n";
     }
 }
 
+// после поля ждём конец строки или пробельный символ
+static bool granicaPolya(const string& tekst, size_t poziciya)
+{
+    return poziciya == tekst.size() ||
+           tekst.find_first_of(" \t\r\v\f\n", poziciya) == poziciya;
+}
+
+bool razdelitel(const string& tekst, size_t poziciya)
+{
+    return poziciya < tekst.size() && (tekst[poziciya] == ' ' || tekst[poziciya] == '\t');
+}
+
+bool konecStroki(const string& tekst, size_t poziciya)
+{
+    return tekst.find_first_not_of(" \t\r\v\f\n", poziciya) == string::npos;
+}
+
+// strtol из <cstdlib> даёт число и адрес первого символа после него
+bool celoePole(const string& tekst, size_t& poziciya, int& x)
+{
+    const char* nachalo = tekst.c_str() + poziciya;
+    char* konec;
+    errno = 0;
+    long chislo = strtol(nachalo, &konec, 10);
+    if (konec == nachalo || errno == ERANGE || chislo < INT_MIN || chislo > INT_MAX)
+        return false;
+
+    size_t dalshe = konec - tekst.c_str();
+    if (!granicaPolya(tekst, dalshe)) return false;
+    x = static_cast<int>(chislo);
+    poziciya = dalshe;
+    return true;
+}
+
+// strtof и strtod умеют читать шестнадцатеричные числа, здесь ждём десятичные
+static bool desyatichnoePole(const string& tekst, size_t nachalo, size_t konec)
+{
+    return tekst.find_first_of("xX", nachalo) >= konec;
+}
+
+// для файла читаем сразу во float, так сохраняется округление у границ типа
+bool drobnoePole(const string& tekst, size_t& poziciya, float& x)
+{
+    const char* nachalo = tekst.c_str() + poziciya;
+    char* konec;
+    float chislo = strtof(nachalo, &konec);
+    if (konec == nachalo || !isfinite(chislo)) return false;
+
+    size_t dalshe = konec - tekst.c_str();
+    if (!granicaPolya(tekst, dalshe) || !desyatichnoePole(tekst, poziciya, dalshe))
+        return false;
+    x = chislo;
+    poziciya = dalshe;
+    return true;
+}
+
 // читаем одно конечное число, лишние символы считаем ошибкой
 bool chislo(const string& tekst, double& x)
 {
-    istringstream in(tekst);
-    char lishnee;
-    // isfinite из <cmath> отсекает бесконечность и специальные числовые значения
-    if (!(in >> x) || !isfinite(x)) return false;
-    // если поток нашёл ещё символ, значит число было только частью ответа
-    return !(in >> lishnee);
+    const char* nachalo = tekst.c_str();
+    char* konec;
+    double chislo = strtod(nachalo, &konec);
+    if (konec == nachalo || !isfinite(chislo)) return false;
+
+    size_t dalshe = konec - nachalo;
+    if (!konecStroki(tekst, dalshe) || !desyatichnoePole(tekst, 0, dalshe))
+        return false;
+    x = chislo;
+    return true;
 }
