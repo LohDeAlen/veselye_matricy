@@ -1,15 +1,21 @@
 #ifndef KONSOL_H
 #define KONSOL_H
 
-#include <string> // std::string для подписей панелей
+#include <string>
 
-// выбираем цвет по тому, что рисуем на экране
+// цвета текста и панелей
 enum Cvet
 {
-    Osnovnoi, Zagolovok, Priglushennyi, Zheltyi, Belyi, Biruzovyi, Krasnyi, Polosa
+    Osnovnoi,
+    Zagolovok,
+    Priglushennyi,
+    Zheltyi,
+    Belyi,
+    Biruzovyi,
+    Krasnyi,
+    Polosa
 };
 
-// этими функциями меню рисует экран и полосы вокруг вопроса
 void nastroitKonsol();
 void zavershitKonsol();
 void ochistitEkran();
