@@ -1,6 +1,7 @@
 #include "matrichka.h"
 #include "dialog.h"
 #include "konsol.h"
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <iostream>
@@ -457,6 +458,215 @@ static void postroit(int nomer, Polochka& polka)
         vyvestiVerdikt(v);
 }
 
+// выбор заполненного слота для вычислений или просмотра памяти
+static int vybratMatricu(const Polochka polki[], const string& tekst)
+{
+    while (true)
+    {
+        cout << tekst;
+        int i = vybratPolku(true);
+        if (!polki[i].pustaya)
+            return i;
+
+        cout << cvet(Zheltyi) << "Слот " << polki[i].imya << " пуст.\n" << cvet(Osnovnoi);
+    }
+}
+
+static void pokazatOperand(const Polochka& polka)
+{
+    const Matrichka& m = polka.matrichka;
+    cout << cvet(Biruzovyi) << polka.imya << cvet(Priglushennyi)
+         << "    " << m.strok << "×" << m.stolbcov << ", ненулевых " << m.skolko
+         << "\n\n" << cvet(Osnovnoi);
+}
+
+static Fokus menuOperacii(const Polochka polki[])
+{
+    ochistitEkran();
+    zagolovokEkrana("Операции", polki);
+    cout << cvet(Zagolovok) << "  АРИФМЕТИЧЕСКИЕ ОПЕРАЦИИ (Ф4)\n\n" << cvet(Osnovnoi);
+    cout << "  Операнды выбираются из слотов A, B, R. Результат помещается в слот R.\n\n";
+    cout << cvet(Zagolovok) << "  [1] " << cvet(Osnovnoi) << "Сложение       R = X + Y\n";
+    cout << cvet(Zagolovok) << "  [2] " << cvet(Osnovnoi) << "Вычитание      R = X − Y\n";
+    cout << cvet(Zagolovok) << "  [3] " << cvet(Osnovnoi) << "Умножение      R = X · Y\n\n";
+
+    const char* panel = "  B Назад    H Справка    Q Выход";
+    int vibor = celoe("  Ваш выбор (1–3, B — назад): ", 1, 3, panel);
+    if (vibor == 1)
+        return Plyus;
+    if (vibor == 2)
+        return Minus;
+    return Umnozhit;
+}
+
+static void vypolnitOperaciyu(Polochka polki[], Fokus fokus)
+{
+    string nazvanie = "Сложение";
+    string zagolovok = "СЛОЖЕНИЕ";
+    string znak = " + ";
+    if (fokus == Minus)
+    {
+        nazvanie = "Вычитание";
+        zagolovok = "ВЫЧИТАНИЕ";
+        znak = " − ";
+    }
+    else if (fokus == Umnozhit)
+    {
+        nazvanie = "Умножение";
+        zagolovok = "УМНОЖЕНИЕ";
+        znak = " · ";
+    }
+
+    ochistitEkran();
+    zagolovokEkrana(nazvanie, polki);
+    cout << cvet(Zagolovok) << "  " << zagolovok << " МАТРИЦ (Ф4)    R = X"
+         << znak << "Y\n\n" << cvet(Osnovnoi);
+
+    int i = vybratMatricu(polki, "Первый операнд X. ");
+    pokazatOperand(polki[i]);
+    int j = vybratMatricu(polki, "Второй операнд Y. ");
+    pokazatOperand(polki[j]);
+
+    const Matrichka& x = polki[i].matrichka;
+    const Matrichka& y = polki[j].matrichka;
+    Matrichka& r = polki[2].matrichka;
+    Verdikt v = proveritOperandy(x, y, fokus);
+    if (v.nastroenie != Otlichno)
+    {
+        cout << cvet(Krasnyi) << v.soobshchenie << " Слот R не изменён.\n" << cvet(Osnovnoi);
+        return;
+    }
+
+    if (fokus == Umnozhit)
+    {
+        long long kol = skolkoUmnozhenii(x, y);
+        cout << "Число умножений ненулевых элементов: " << kol << ".\n";
+
+        // грубая оценка, скорость зависит от компьютера и расположения записей
+        const int skorost = 10000000;
+        double sek = static_cast<double>(kol) / skorost;
+        cout << "При 10 млн умножений в секунду это около " << sek << " с без сортировки.\n";
+        if (sek >= 300)
+            cout << cvet(Zheltyi) << "Возможно превышение лимита 5 минут.\n" << cvet(Osnovnoi);
+    }
+
+    if (!polki[2].pustaya)
+        cout << cvet(Zheltyi) << "Прежний результат в R будет заменён.\n" << cvet(Osnovnoi);
+    if (fokus == Umnozhit || !polki[2].pustaya)
+    {
+        if (!podtverdit("Выполнить (д/н)? "))
+        {
+            cout << "Операция отменена. Слот R не изменён.\n";
+            return;
+        }
+    }
+
+    cout << nazvanie << "... " << flush;
+    chrono::steady_clock::time_point start = chrono::steady_clock::now();
+    v = kolduemArifmetiku(x, y, fokus, r);
+    chrono::duration<double> proshlo = chrono::steady_clock::now() - start;
+    if (v.nastroenie != Otlichno)
+    {
+        cout << cvet(Krasnyi) << v.soobshchenie << " Слот R не изменён.\n" << cvet(Osnovnoi);
+        return;
+    }
+
+    polki[2].pustaya = false;
+    long long vsego = 1LL * r.strok * r.stolbcov;
+    double procent = 100.0 * r.skolko / vsego;
+    if (proshlo.count() < 0.01)
+        cout << "готово (менее 0,01 с)\n\n";
+    else
+        cout << "готово (" << proshlo.count() << " с)\n\n";
+    cout << cvet(Biruzovyi) << "R = " << polki[i].imya << znak << polki[j].imya
+         << cvet(Osnovnoi) << ": " << r.strok << "×" << r.stolbcov
+         << ", ненулевых элементов " << r.skolko << " (" << procent << " %).\n";
+}
+
+static void ekranOperacii(Polochka polki[])
+{
+    while (true)
+    {
+        Fokus fokus = menuOperacii(polki);
+        try
+        {
+            vypolnitOperaciyu(polki, fokus);
+            break;
+        }
+        catch (Komanda komanda)
+        {
+            if (komanda == Vyhod)
+                throw;
+        }
+    }
+    vopros("Enter — в главное меню: ");
+}
+
+static void shapkaPamyati(const Polochka polki[])
+{
+    ochistitEkran();
+    zagolovokEkrana("Расположение в памяти", polki);
+    cout << cvet(Zagolovok) << "  РАСПОЛОЖЕНИЕ ЭЛЕМЕНТОВ В ОПЕРАТИВНОЙ ПАМЯТИ (Ф7)\n"
+         << cvet(Osnovnoi);
+}
+
+static void ekranPamyati(Polochka polki[])
+{
+    shapkaPamyati(polki);
+    int i = vybratMatricu(polki, "");
+    Matrichka& m = polki[i].matrichka;
+    int stranica = 1;
+    const char* panel = "  B Назад    H Справка    Q Выход";
+
+    string oshibka;
+    while (true)
+    {
+        shapkaPamyati(polki);
+        cout << "Слот [A/B/R]: " << cvet(Biruzovyi) << polki[i].imya
+             << cvet(Osnovnoi) << "    " << m.strok << "×" << m.stolbcov << '\n';
+        adresaIYavki(m, stranica);
+        if (m.skolko > 0)
+            cout << cvet(Priglushennyi) << "N — далее    P — назад    G — к записи №\n"
+                 << cvet(Osnovnoi);
+
+        if (!oshibka.empty())
+        {
+            cout << cvet(Krasnyi) << oshibka << cvet(Osnovnoi) << '\n';
+            oshibka.clear();
+        }
+        string s = vopros("Команда (B — назад): ", false, panel);
+        if (s == "N" || s == "n")
+        {
+            if (stranica * ZAPISEI_NA_STRANICE < m.skolko)
+                stranica++;
+        }
+        else if (s == "P" || s == "p")
+        {
+            if (stranica > 1)
+                stranica--;
+        }
+        else if (s == "G" || s == "g")
+        {
+            if (m.skolko == 0)
+                continue;
+            try
+            {
+                int nom = celoe("Номер записи (B — отмена): ", 1, m.skolko);
+                stranica = (nom - 1) / ZAPISEI_NA_STRANICE + 1;
+            }
+            catch (Komanda komanda)
+            {
+                if (komanda == Vyhod)
+                    throw;
+            }
+        }
+        else
+        {
+            oshibka = "Введите N, P, G или B.";
+        }
+    }
+}
+
 int main()
 {
     nastroitKonsol();
@@ -507,6 +717,10 @@ int main()
                                       "  H Справка    Q Выход");
                     if (punkt == 1)
                         ekran = Postroenie;
+                    else if (punkt == 2)
+                        ekranOperacii(polki);
+                    else if (punkt == 5)
+                        ekranPamyati(polki);
                     else if (punkt == 4)
                         ekran = Prosmotr;
                     else

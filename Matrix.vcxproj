@@ -72,6 +72,7 @@
     <ClCompile Include="konsol.cpp" />
     <ClCompile Include="matrichka.cpp" />
     <ClCompile Include="postroenie.cpp" />
+    <ClCompile Include="operacii.cpp" />
     <ClCompile Include="prosmotr.cpp" />
   </ItemGroup>
   <ItemGroup>

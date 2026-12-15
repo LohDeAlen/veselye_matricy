@@ -13,6 +13,13 @@ enum Vid : unsigned char
     Obratnaya
 };
 
+enum Fokus : unsigned char
+{
+    Plyus,
+    Minus,
+    Umnozhit
+};
+
 enum Nastroenie : unsigned char
 {
     Otlichno,
@@ -89,6 +96,27 @@ struct Receptik
     float maksimum;
 };
 
+// сведения о выделенной памяти
+struct Adresnik
+{
+    void* adresDeskriptora;
+    long long razmerDeskriptora;
+    void* adresZapisulok;
+    long long razmerZapisulki;
+    long long vsegoBait;
+    long long plotnayaFormaBait;
+};
+
+struct AdresZapisulki
+{
+    int nomer;
+    void* adres;
+    long long smeshchenie;
+    int stroka;
+    int stolbec;
+    float znachenie;
+};
+
 struct Verdikt
 {
     Nastroenie nastroenie;
@@ -105,6 +133,13 @@ Verdikt tyanemIzFaila(const std::string& put, Matrichka& m);
 Verdikt skolkoGenerirovat(const Receptik& recept, int& skolko);
 Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m);
 
+Verdikt proveritOperandy(const Matrichka& x, const Matrichka& y, Fokus fokus);
+long long skolkoUmnozhenii(const Matrichka& x, const Matrichka& y);
+Verdikt kolduemArifmetiku(const Matrichka& x, const Matrichka& y, Fokus fokus, Matrichka& r);
+
+const int ZAPISEI_NA_STRANICE = 10;
+Adresnik sobiraemAdresa(Matrichka& m);
+void adresaIYavki(Matrichka& m, int stranica);
 void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno);
 
 #endif

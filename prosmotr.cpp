@@ -116,3 +116,84 @@ void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno)
     }
     cout << cvet(Osnovnoi);
 }
+
+Adresnik sobiraemAdresa(Matrichka& m)
+{
+    Adresnik a = {};
+    a.adresDeskriptora = &m;
+    a.razmerDeskriptora = sizeof(Matrichka);
+    a.adresZapisulok = m.zapisulki;
+    a.razmerZapisulki = sizeof(Zapisulka);
+
+    // память выделена и под свободные места в конце массива
+    a.vsegoBait = a.razmerDeskriptora + a.razmerZapisulki * m.vmestimost;
+    long long vsego = 1LL * m.strok * m.stolbcov;
+    a.plotnayaFormaBait = vsego * sizeof(float);
+    return a;
+}
+
+void adresaIYavki(Matrichka& m, int stranica)
+{
+    Adresnik a = sobiraemAdresa(m);
+    cout << "Дескриптор: адрес " << a.adresDeskriptora
+         << ", размер " << a.razmerDeskriptora << " байт\n";
+    cout << "Записи: начало ";
+    if (a.adresZapisulok == nullptr)
+        cout << "—";
+    else
+        cout << a.adresZapisulok;
+
+    cout << ", размер записи " << a.razmerZapisulki << " байт"
+         << " (i: " << sizeof(int) << ", j: " << sizeof(int) << ", a: " << sizeof(float) << ")\n";
+    cout << "Объём структуры: " << a.razmerDeskriptora << " + " << m.vmestimost
+         << " × " << a.razmerZapisulki << " = " << a.vsegoBait << " байт"
+         << " (занято мест " << m.skolko << " из " << m.vmestimost << ")\n";
+    cout << "Плотная форма: " << m.strok << " × " << m.stolbcov
+         << " × " << sizeof(float) << " = " << a.plotnayaFormaBait << " байт. ";
+
+    long long raznica = a.plotnayaFormaBait - a.vsegoBait;
+    if (raznica >= 0)
+        cout << "Экономия: " << raznica << " байт\n";
+    else
+        cout << "Перерасход: " << -raznica << " байт\n";
+
+    if (m.skolko == 0)
+    {
+        cout << "\nНенулевых элементов нет.\n";
+        return;
+    }
+
+    int stranicy = (m.skolko - 1) / ZAPISEI_NA_STRANICE + 1;
+    if (stranica < 1 || stranica > stranicy)
+        return;
+
+    int nach = (stranica - 1) * ZAPISEI_NA_STRANICE;
+    int kon = nach + ZAPISEI_NA_STRANICE;
+    if (kon > m.skolko)
+        kon = m.skolko;
+
+    cout << cvet(Zagolovok)
+         << "       №                Адрес   Смещение       i       j   Значение\n";
+    for (int i = nach; i < kon; i++)
+    {
+        AdresZapisulki z = {};
+        z.nomer = i;
+        z.adres = &m.zapisulki[i];
+        z.smeshchenie = a.razmerZapisulki * i;
+        z.stroka = m.zapisulki[i].stroka;
+        z.stolbec = m.zapisulki[i].stolbec;
+        z.znachenie = m.zapisulki[i].znachenie;
+
+        // в массиве счет с нуля, на экране с единицы
+        char buf[32] = {};
+        to_chars_result t = to_chars(buf, buf + sizeof(buf), z.znachenie);
+        string chislo(buf, t.ptr);
+        cout << cvet(Osnovnoi) << setw(8) << z.nomer + 1
+             << cvet(Biruzovyi) << setw(21) << z.adres
+             << cvet(Osnovnoi) << setw(11) << z.smeshchenie
+             << setw(8) << z.stroka << setw(8) << z.stolbec
+             << cvet(Belyi) << "   " << chislo << '\n';
+    }
+    cout << cvet(Osnovnoi) << "Записи " << nach + 1 << "–" << kon << " из " << m.skolko
+         << " (стр. " << stranica << " из " << stranicy << ")\n";
+}
