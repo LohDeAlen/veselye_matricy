@@ -1,5 +1,7 @@
 #include "matrichka.h"
 #include "konsol.h"
+#include "lu.h"
+#include <new>
 #include <charconv>
 #include <iomanip>
 #include <iostream>
@@ -25,7 +27,7 @@ static int pervayaZapis(const Matrichka& m, int stroka, int stolbec)
     return levo;
 }
 
-void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno)
+static void vyvestiOkno(const Matrichka& m, const Okoshko& okno)
 {
     int i0 = okno.pervayaStroka;
     int j0 = okno.pervyiStolbec;
@@ -115,6 +117,80 @@ void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno)
         cout << '\n';
     }
     cout << cvet(Osnovnoi);
+}
+
+// получаем только нужные строки, в окно переносим не больше 80 значений
+static void obratnoeOkno(const Matrichka& m, const Okoshko& okno, Razlozhenie& lu)
+{
+    if (lu.stolbcy.empty())
+        razlozhitLU(m, lu);
+    else
+        lu.start = chrono::steady_clock::now();
+
+    Zapisulka zapisi[Okoshko::MAX_STROK * Okoshko::MAX_STOLBCOV] = {};
+    Matrichka fragment = {};
+    fragment.strok = m.strok;
+    fragment.stolbcov = m.stolbcov;
+    fragment.vmestimost = Okoshko::MAX_STROK * Okoshko::MAX_STOLBCOV;
+    fragment.zapisulki = zapisi;
+    fragment.vid = Obychnaya;
+
+    vector<Zapisulka> stroka;
+    int i0 = okno.pervayaStroka;
+    int j0 = okno.pervyiStolbec;
+    for (int t = 0; t < okno.strokNaEkrane && t < Okoshko::MAX_STROK; t++)
+    {
+        int i = i0 + t;
+        if (i > m.strok)
+            break;
+        strokaObratnoi(lu, i, stroka);
+
+        int kol = static_cast<int>(stroka.size());
+        for (int k = kol - 1; k >= 0; k--)
+        {
+            int j = stroka[k].stolbec - j0;
+            if (j >= 0 && j < okno.stolbcovNaEkrane && j < Okoshko::MAX_STOLBCOV)
+            {
+                zapisi[fragment.skolko] = stroka[k];
+                fragment.skolko++;
+            }
+        }
+    }
+    vyvestiOkno(fragment, okno);
+}
+
+void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno, Razlozhenie& lu)
+{
+    if (m.vid == Obychnaya)
+    {
+        vyvestiOkno(m, okno);
+        return;
+    }
+    if (okno.pervayaStroka < 1 || okno.pervayaStroka > m.strok)
+        return;
+    if (okno.pervyiStolbec < 1 || okno.pervyiStolbec > m.stolbcov)
+        return;
+
+    try
+    {
+        obratnoeOkno(m, okno, lu);
+    }
+    catch (Nastroenie kod)
+    {
+        lu = {};
+        cout << cvet(Krasnyi) << oshibkaLU(kod).soobshchenie << '\n' << cvet(Osnovnoi);
+    }
+    catch (const bad_alloc&)
+    {
+        lu = {};
+        cout << "Недостаточно памяти для просмотра.\n";
+    }
+}
+
+void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno)
+{
+    Razlozhenie lu;
+    pokazhiKrasotu(m, okno, lu);
 }
 
 Adresnik sobiraemAdresa(Matrichka& m)

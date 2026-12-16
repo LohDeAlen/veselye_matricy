@@ -1,5 +1,6 @@
 #include "matrichka.h"
 #include "dialog.h"
+#include "lu.h"
 #include "konsol.h"
 #include <chrono>
 #include <cmath>
@@ -266,8 +267,6 @@ static void ekranProsmotra(const Polochka polki[])
         nomer = vybratPolku(true);
         if (polki[nomer].pustaya)
             cout << cvet(Zheltyi) << "Слот " << polki[nomer].imya << " пуст.\n" << cvet(Osnovnoi);
-        else if (polki[nomer].matrichka.vid != Obychnaya)
-            cout << cvet(Zheltyi) << "Для просмотра выберите обычную матрицу.\n" << cvet(Osnovnoi);
         else
             break;
     }
@@ -288,15 +287,20 @@ static void ekranProsmotra(const Polochka polki[])
     if (tochka != string::npos)
         procent[tochka] = ',';
 
+    // одно разложение на весь сеанс просмотра
+    Razlozhenie lu;
     Okoshko okno;
     while (true)
     {
         pokazatShapkuProsmotra(polki);
-        cout << "Слот [A/B/R]: " << cvet(Biruzovyi) << polka.imya << cvet(Priglushennyi) << "    "
-             << m.strok << "×" << m.stolbcov << ", ненулевых " << m.skolko << ", плотность "
-             << procent << " %\n"
-             << cvet(Osnovnoi);
-        pokazhiKrasotu(m, okno);
+        cout << "Слот [A/B/R]: " << cvet(Biruzovyi) << polka.imya << cvet(Priglushennyi)
+             << "    " << m.strok << "×" << m.stolbcov;
+        if (m.vid == Obratnaya)
+            cout << ", обратная матрица, в исходной ненулевых " << m.skolko << "\n";
+        else
+            cout << ", ненулевых " << m.skolko << ", плотность " << procent << " %\n";
+        cout << cvet(Osnovnoi);
+        pokazhiKrasotu(m, okno, lu);
         cout
             << cvet(Priglushennyi)
             << "\nN — вниз   P — вверх   > — вправо   < — влево   G — перейти к элементу (i, j)\n\n"
@@ -476,8 +480,12 @@ static void pokazatOperand(const Polochka& polka)
 {
     const Matrichka& m = polka.matrichka;
     cout << cvet(Biruzovyi) << polka.imya << cvet(Priglushennyi)
-         << "    " << m.strok << "×" << m.stolbcov << ", ненулевых " << m.skolko
-         << "\n\n" << cvet(Osnovnoi);
+         << "    " << m.strok << "×" << m.stolbcov;
+    if (m.vid == Obratnaya)
+        cout << ", обратная матрица";
+    else
+        cout << ", ненулевых " << m.skolko;
+    cout << "\n\n" << cvet(Osnovnoi);
 }
 
 static Fokus menuOperacii(const Polochka polki[])
@@ -624,6 +632,8 @@ static void ekranPamyati(Polochka polki[])
         shapkaPamyati(polki);
         cout << "Слот [A/B/R]: " << cvet(Biruzovyi) << polki[i].imya
              << cvet(Osnovnoi) << "    " << m.strok << "×" << m.stolbcov << '\n';
+        if (m.vid == Obratnaya)
+            cout << "В памяти хранится копия исходной матрицы с пометкой Obratnaya.\n";
         adresaIYavki(m, stranica);
         if (m.skolko > 0)
             cout << cvet(Priglushennyi) << "N — далее    P — назад    G — к записи №\n"
@@ -665,6 +675,107 @@ static void ekranPamyati(Polochka polki[])
             oshibka = "Введите N, P, G или B.";
         }
     }
+}
+
+static void ekranObrashcheniya(Polochka polki[])
+{
+    const char* panel = "  B Назад    H Справка    Q Выход";
+    ochistitEkran();
+    zagolovokEkrana("Обратная матрица", polki);
+    cout << cvet(Zagolovok) << "  ОБРАТНАЯ МАТРИЦА (Ф5)    R = X⁻¹\n\n" << cvet(Osnovnoi);
+    cout << "Квадратная матрица. LU-разложение с выбором главного элемента.\n\n";
+
+    Matrichka& r = polki[2].matrichka;
+    while (true)
+    {
+        int i = vybratMatricu(polki, "Матрица X. ");
+        pokazatOperand(polki[i]);
+        const Matrichka& x = polki[i].matrichka;
+        if (x.vid != Obychnaya || x.strok != x.stolbcov)
+        {
+            cout << cvet(Krasnyi) << "Нужна обычная квадратная матрица. Слот R не изменён.\n"
+                 << cvet(Osnovnoi);
+            continue;
+        }
+        if (!polki[2].pustaya && !podtverdit("Заменить прежний результат в R (д/н)? "))
+            return;
+
+        cout << "Вычисление LU... " << flush;
+        chrono::steady_clock::time_point start = chrono::steady_clock::now();
+        Verdikt v = vyvorachivaemNaiznanku(x, r);
+        chrono::duration<double> proshlo = chrono::steady_clock::now() - start;
+        if (v.nastroenie != Otlichno)
+        {
+            cout << cvet(Krasnyi) << v.soobshchenie << " Слот R не изменён.\n" << cvet(Osnovnoi);
+            continue;
+        }
+
+        polki[2].pustaya = false;
+        if (proshlo.count() < 0.01)
+            cout << "готово (менее 0,01 с)\n\n";
+        else
+            cout << "готово (" << proshlo.count() << " с)\n\n";
+        cout << cvet(Biruzovyi) << "R = " << polki[i].imya << "⁻¹" << cvet(Osnovnoi)
+             << ", размер " << r.strok << "×" << r.stolbcov << ".\n";
+        cout << "Элементы обратной матрицы вычисляются при просмотре и записи.\n\n";
+
+        if (podtverdit("Проверить результат умножением X · R (д/н)? "))
+        {
+            int kol = r.strok;
+            if (kol > 10)
+                kol = 10;
+            cout << "Проверка строк: " << kol << " из " << r.strok << "... " << flush;
+
+            // берем исходные записи из r, копируем только дескриптор
+            double otklonenie = 0;
+            Matrichka ishodnaya = r;
+            ishodnaya.vid = Obychnaya;
+            v = proverkaNaVshivost(ishodnaya, r, kol, otklonenie);
+            if (v.nastroenie == Otlichno)
+                cout << "max |(X · R − E)ij| = " << otklonenie << "\n";
+            else
+                vyvestiVerdikt(v);
+        }
+        vopros("Enter — в главное меню: ", false, panel);
+        return;
+    }
+}
+
+static void ekranZapisi(const Polochka polki[])
+{
+    const char* panel = "  B Назад    H Справка    Q Выход";
+    ochistitEkran();
+    zagolovokEkrana("Сохранение в файл", polki);
+    cout << cvet(Zagolovok) << "  СОХРАНЕНИЕ МАТРИЦЫ В ТЕКСТОВЫЙ ФАЙЛ (Ф8)\n\n"
+         << cvet(Osnovnoi);
+
+    int i = vybratMatricu(polki, "");
+    pokazatOperand(polki[i]);
+    const Matrichka& m = polki[i].matrichka;
+    if (m.vid == Obratnaya)
+    {
+        cout << "Будут записаны элементы обратной матрицы.\n";
+        cout << cvet(Zheltyi) << "Файл может быть большим. Ф2 принимает до 10 % заполнения.\n"
+             << cvet(Osnovnoi);
+    }
+
+    while (true)
+    {
+        string put = vopros("Имя файла: ", false, panel);
+        Verdikt v = pryachemVFail(m, put);
+        if (v.nastroenie == Otlichno)
+            cout << cvet(Biruzovyi);
+        else
+            cout << cvet(Zheltyi);
+        vyvestiVerdikt(v);
+        cout << cvet(Osnovnoi);
+
+        if (v.nastroenie != FailNeOtkrylsya && v.nastroenie != FailNeZapisalsya)
+            break;
+        if (!podtverdit("Повторить ввод имени файла (д/н)? "))
+            break;
+    }
+    vopros("Enter — в главное меню: ", false, panel);
 }
 
 int main()
@@ -719,10 +830,14 @@ int main()
                         ekran = Postroenie;
                     else if (punkt == 2)
                         ekranOperacii(polki);
-                    else if (punkt == 5)
-                        ekranPamyati(polki);
+                    else if (punkt == 3)
+                        ekranObrashcheniya(polki);
                     else if (punkt == 4)
                         ekran = Prosmotr;
+                    else if (punkt == 5)
+                        ekranPamyati(polki);
+                    else if (punkt == 6)
+                        ekranZapisi(polki);
                     else
                     {
                         soobshchenieMenu = "Пункт [";

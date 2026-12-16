@@ -137,6 +137,11 @@ Verdikt proveritOperandy(const Matrichka& x, const Matrichka& y, Fokus fokus);
 long long skolkoUmnozhenii(const Matrichka& x, const Matrichka& y);
 Verdikt kolduemArifmetiku(const Matrichka& x, const Matrichka& y, Fokus fokus, Matrichka& r);
 
+Verdikt vyvorachivaemNaiznanku(const Matrichka& x, Matrichka& r);
+Verdikt proverkaNaVshivost(const Matrichka& x, const Matrichka& obratnaya,
+                          int vyborka, double& otklonenie);
+Verdikt pryachemVFail(const Matrichka& m, const std::string& put);
+
 const int ZAPISEI_NA_STRANICE = 10;
 Adresnik sobiraemAdresa(Matrichka& m);
 void adresaIYavki(Matrichka& m, int stranica);

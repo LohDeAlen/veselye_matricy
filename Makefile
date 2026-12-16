@@ -3,8 +3,8 @@ CXX ?= g++
 CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 
 # если поменяется исходник или заголовок, пересобираем программу
-SOURCES := main.cpp dialog.cpp konsol.cpp matrichka.cpp postroenie.cpp operacii.cpp prosmotr.cpp
-HEADERS := dialog.h konsol.h matrichka.h
+SOURCES := main.cpp dialog.cpp konsol.cpp matrichka.cpp postroenie.cpp operacii.cpp lu.cpp prosmotr.cpp zapis.cpp
+HEADERS := dialog.h konsol.h matrichka.h lu.h
 
 # цели all и clean срабатывают даже при одноимённых файлах
 .PHONY: all clean

@@ -73,19 +73,23 @@
     <ClCompile Include="matrichka.cpp" />
     <ClCompile Include="postroenie.cpp" />
     <ClCompile Include="operacii.cpp" />
+    <ClCompile Include="lu.cpp" />
+    <ClCompile Include="zapis.cpp" />
     <ClCompile Include="prosmotr.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="dialog.h" />
     <ClInclude Include="konsol.h" />
     <ClInclude Include="matrichka.h" />
+    <ClInclude Include="lu.h" />
     <None Include="matrica_A.txt" />
+    <None Include="matrica_B.txt" />
     <None Include="Makefile" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />
   <Target Name="CopySampleMatrix" AfterTargets="Build">
-    <Copy SourceFiles="$(ProjectDir)matrica_A.txt" DestinationFolder="$(OutDir)"
+    <Copy SourceFiles="$(ProjectDir)matrica_A.txt;$(ProjectDir)matrica_B.txt" DestinationFolder="$(OutDir)"
           SkipUnchangedFiles="true" />
   </Target>
 </Project>
