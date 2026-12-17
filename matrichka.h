@@ -4,7 +4,8 @@
 #include <string>
 
 const int MAX_RAZMER = 100000;
-const int MAX_ZAPISEI = 10000000;
+// предел для исходной матрицы при заполнении 10 %
+const int MAX_ZAPISEI = static_cast<int>(1LL * MAX_RAZMER * MAX_RAZMER / 10);
 const float EPS = 0.000001f;
 
 enum Vid : unsigned char
@@ -61,8 +62,8 @@ struct Matrichka
 {
     int strok;
     int stolbcov;
-    int skolko;     // занято записей
-    int vmestimost; // выделено мест
+    long long skolko;     // занято записей
+    long long vmestimost; // выделено мест
     Vid vid;
     Zapisulka* zapisulki;
 };
@@ -109,7 +110,7 @@ struct Adresnik
 
 struct AdresZapisulki
 {
-    int nomer;
+    long long nomer;
     void* adres;
     long long smeshchenie;
     int stroka;
@@ -124,6 +125,8 @@ struct Verdikt
     std::string soobshchenie;
 };
 
+void proveritPamyat(long long bait);
+Zapisulka* vydelitZapisi(long long kol);
 int limitZapisei(int strok, int stolbcov);
 void otpuskaemNaVolyu(Matrichka& m);
 void pereezzhaem(Matrichka& otkuda, Matrichka& kuda);
