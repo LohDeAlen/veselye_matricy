@@ -9,16 +9,16 @@
 
 using namespace std;
 
-static int pervayaZapis(const Matrichka& m, int stroka, int stolbec)
+static long long pervayaZapis(const Matrichka& m, int stroka, int stolbec)
 {
     Zapisulka koordinaty = {stroka, stolbec, 0};
-    int levo = 0;
-    int pravo = m.skolko;
+    long long levo = 0;
+    long long pravo = m.skolko;
 
     // двоичный поиск первой записи с нужными или следующими координатами
     while (levo < pravo)
     {
-        int seredina = levo + (pravo - levo) / 2;
+        long long seredina = levo + (pravo - levo) / 2;
         if (ranshe(m.zapisulki[seredina], koordinaty))
             levo = seredina + 1;
         else
@@ -73,7 +73,7 @@ static void vyvestiOkno(const Matrichka& m, const Okoshko& okno)
     for (int i = 0; i < n; i++)
     {
         int str = i0 + i;
-        int pos = pervayaZapis(m, str, j0);
+        long long pos = pervayaZapis(m, str, j0);
 
         while (pos < m.skolko)
         {
@@ -239,18 +239,18 @@ void adresaIYavki(Matrichka& m, int stranica)
         return;
     }
 
-    int stranicy = (m.skolko - 1) / ZAPISEI_NA_STRANICE + 1;
+    long long stranicy = (m.skolko - 1) / ZAPISEI_NA_STRANICE + 1;
     if (stranica < 1 || stranica > stranicy)
         return;
 
-    int nach = (stranica - 1) * ZAPISEI_NA_STRANICE;
-    int kon = nach + ZAPISEI_NA_STRANICE;
+    long long nach = (stranica - 1LL) * ZAPISEI_NA_STRANICE;
+    long long kon = nach + ZAPISEI_NA_STRANICE;
     if (kon > m.skolko)
         kon = m.skolko;
 
     cout << cvet(Zagolovok)
-         << "       №                Адрес   Смещение       i       j   Значение\n";
-    for (int i = nach; i < kon; i++)
+         << "          №                Адрес     Смещение       i       j   Значение\n";
+    for (long long i = nach; i < kon; i++)
     {
         AdresZapisulki z = {};
         z.nomer = i;
@@ -264,9 +264,9 @@ void adresaIYavki(Matrichka& m, int stranica)
         char buf[32] = {};
         to_chars_result t = to_chars(buf, buf + sizeof(buf), z.znachenie);
         string chislo(buf, t.ptr);
-        cout << cvet(Osnovnoi) << setw(8) << z.nomer + 1
+        cout << cvet(Osnovnoi) << setw(11) << z.nomer + 1
              << cvet(Biruzovyi) << setw(21) << z.adres
-             << cvet(Osnovnoi) << setw(11) << z.smeshchenie
+             << cvet(Osnovnoi) << setw(13) << z.smeshchenie
              << setw(8) << z.stroka << setw(8) << z.stolbec
              << cvet(Belyi) << "   " << chislo << '\n';
     }

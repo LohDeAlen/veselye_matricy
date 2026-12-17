@@ -92,7 +92,8 @@ void razlozhitLU(const Matrichka& m, Razlozhenie& lu)
     lu.metka.assign(n + 1, 0);
     vector<int>& ostalos = lu.ostalos;
     set<int> ochered;
-    int pos = 0;
+    long long pos = 0;
+    size_t novyh = 0;
 
     for (int i = 1; i <= n; i++)
     {
@@ -148,6 +149,14 @@ void razlozhitLU(const Matrichka& m, Razlozhenie& lu)
             if (j != gl && lu.rab[j] != 0)
                 stolbec.niz.push_back({j, lu.rab[j] / d});
             lu.rab[j] = 0;
+        }
+
+        // при разложении могут появиться новые ненулевые элементы
+        novyh += stolbec.verh.capacity() + stolbec.niz.capacity();
+        if (novyh >= 1000000 && i < n)
+        {
+            proveritPamyat(1000000LL * sizeof(ElementLU));
+            novyh = 0;
         }
     }
     proveritVremya(lu);
@@ -208,15 +217,18 @@ Verdikt vyvorachivaemNaiznanku(const Matrichka& x, Matrichka& r)
 
     try
     {
-        Razlozhenie lu;
-        razlozhitLU(x, lu);
+        // к моменту копирования память под l и u уже освобождена
+        {
+            Razlozhenie lu;
+            razlozhitLU(x, lu);
+        }
 
         // в r остается собственная копия исходных записей
         Matrichka temp = x;
         temp.vid = Obratnaya;
         temp.vmestimost = x.skolko;
-        temp.zapisulki = new Zapisulka[x.skolko];
-        for (int i = 0; i < x.skolko; i++)
+        temp.zapisulki = vydelitZapisi(x.skolko);
+        for (long long i = 0; i < x.skolko; i++)
         {
             temp.zapisulki[i] = x.zapisulki[i];
         }
@@ -250,7 +262,7 @@ Verdikt proverkaNaVshivost(const Matrichka& x, const Matrichka& obratnaya,
             vyborka = n;
         vector<double> sum(n + 1, 0);
         vector<Zapisulka> stroka;
-        int pos = 0;
+        long long pos = 0;
         double max = 0;
 
         // выбираем строки равномерно, включая первую и последнюю
