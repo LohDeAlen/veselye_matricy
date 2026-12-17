@@ -1,9 +1,9 @@
 #ifndef KONSOL_H
 #define KONSOL_H
 
-#include <string>
+#include <string>  // надписи в меню и на полосе подсказок
 
-// цвета текста и панелей
+// для каждого цвета свой код в cvet из konsol.cpp
 enum Cvet
 {
     Osnovnoi,
@@ -16,6 +16,7 @@ enum Cvet
     Polosa
 };
 
+// всё ниже из konsol.cpp. настройки на входе и выходе плюс оформление экранов
 void nastroitKonsol();
 void zavershitKonsol();
 void ochistitEkran();

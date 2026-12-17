@@ -1,17 +1,18 @@
 #ifndef LU_H
 #define LU_H
 
-#include "matrichka.h"
-#include <chrono>
-#include <vector>
+#include "matrichka.h"  // матрица, её записи и коды ошибок
+#include <chrono>  // отметка старта для ограничения времени расчёта
+#include <vector>  // массивы с разной длиной для разреженных столбцов и рабочих данных
 
-// временные данные для решения систем, в слотах их нет
+// временные данные ф5. в самих слотах их нет
 struct ElementLU
 {
     int nomer;
     double x;
 };
 
+// у нижнего треугольника на диагонали единицы. тут только диагональ верхнего
 struct StolbecLU
 {
     double diagonal = 0;
@@ -19,21 +20,28 @@ struct StolbecLU
     std::vector<ElementLU> verh;
 };
 
+// одно разложение на много запросов строк обратной
 struct Razlozhenie
 {
     std::vector<StolbecLU> stolbcy;
-    // nomer переводит исходный номер строки в новый, porjadok делает обратное
+    // nomer даёт новый номер по старому а porjadok наоборот
     std::vector<int> nomer;
     std::vector<int> porjadok;
+    // rab — рабочий столбец. metka отличает его строки от следов прошлого шага
     std::vector<double> rab;
     std::vector<int> metka;
     std::vector<int> ostalos;
     std::chrono::steady_clock::time_point start;
 };
 
+// из lu.cpp — разложение и решение для одной строки
 void razlozhitLU(const Matrichka& m, Razlozhenie& lu);
 void strokaObratnoi(Razlozhenie& lu, int i, std::vector<Zapisulka>& stroka);
+
+// эта версия просмотра из prosmotr.cpp умеет работать с готовым разложением
 void pokazhiKrasotu(const Matrichka& m, const Okoshko& okno, Razlozhenie& lu);
+
+// из lu.cpp — текст ошибки по её коду
 Verdikt oshibkaLU(Nastroenie kod);
 
 #endif

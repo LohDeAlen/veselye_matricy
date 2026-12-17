@@ -1,15 +1,16 @@
-#include "matrichka.h"
-#include "dialog.h"
-#include "lu.h"
-#include <filesystem>
-#include <fstream>
-#include <iomanip>
-#include <iostream>
-#include <limits>
-#include <new>
+#include "matrichka.h"  // матрица и ограничения для повторной загрузки
+#include "dialog.h"  // подтверждение перезаписи из dialog.cpp
+#include "lu.h"  // строки обратной из lu.cpp плюс vector для строки и chrono для времени
+#include <filesystem>  // пути, размер файла, временная папка и переименование
+#include <fstream>  // ofstream для записи в файл и перехода обратно к заголовку
+#include <iomanip>  // setprecision для нужного числа значащих цифр
+#include <iostream>  // cout и flush чтобы надпись о записи появилась сразу
+#include <limits>  // сколько цифр нужно для точного чтения float обратно
+#include <new>  // bad_alloc при нехватке памяти
 
 using namespace std;
 
+// одна запись в формате ф2. между номерами и значением по пробелу
 static void zapisatElement(ofstream& f, const Zapisulka& z)
 {
     f << z.stroka << ' ' << z.stolbec << ' ' << z.znachenie << '\n';
@@ -17,6 +18,7 @@ static void zapisatElement(ofstream& f, const Zapisulka& z)
         throw FailNeZapisalsya;
 }
 
+// общий заголовок для обоих видов матрицы. число записей обратной заранее неизвестно
 static long long zapisatStroki(const Matrichka& m, ofstream& f)
 {
     long long kol = 0;
@@ -24,7 +26,7 @@ static long long zapisatStroki(const Matrichka& m, ofstream& f)
     f << setprecision(numeric_limits<float>::max_digits10);
     f << m.strok << ' ' << m.stolbcov << ' ';
 
-    // оставляем место для количества записей, включая случай 100000 × 100000
+    // tellp из файлового потока даёт место для k. даже у 100000 × 100000 хватит 11 цифр
     streampos pos = f.tellp();
     f << "           \n";
     if (!f)
@@ -32,11 +34,13 @@ static long long zapisatStroki(const Matrichka& m, ofstream& f)
 
     if (m.vid == Obychnaya)
     {
+        // от нулевой записи до последней занятой. после каждых 4096 ещё проверка времени
         for (int i = 0; i < m.skolko; i++)
         {
             if (i % 4096 == 0 && chrono::steady_clock::now() - start >= chrono::minutes(5))
                 throw Zasidelis;
 
+            // формат строки из местной zapisatElement
             zapisatElement(f, m.zapisulki[i]);
             kol++;
         }
@@ -44,14 +48,17 @@ static long long zapisatStroki(const Matrichka& m, ofstream& f)
     else
     {
         Razlozhenie lu;
+        // razlozhitLU из lu.cpp один раз на весь файл
         razlozhitLU(m, lu);
         vector<Zapisulka> stroka;
+
+        // с первой строки по последнюю. по одной строке из strokaObratnoi в lu.cpp
         for (int i = 1; i <= m.strok; i++)
         {
             strokaObratnoi(lu, i, stroka);
 
-            // обратный ход дает столбцы от последнего к первому
             int n = static_cast<int>(stroka.size());
+            // с n - 1 до нуля включительно. после обратного хода столбцы идут задом наперёд
             for (int j = n - 1; j >= 0; j--)
             {
                 zapisatElement(f, stroka[j]);
@@ -60,6 +67,7 @@ static long long zapisatStroki(const Matrichka& m, ofstream& f)
         }
     }
 
+    // теперь k известен. seekp обратно к оставленным пробелам в заголовке
     f.seekp(pos);
     f << kol;
     f.close();
@@ -70,6 +78,8 @@ static long long zapisatStroki(const Matrichka& m, ofstream& f)
     return kol;
 }
 
+
+// ф8 из main.cpp. сначала запись рядом с нужным файлом потом замена
 Verdikt pryachemVFail(const Matrichka& m, const string& put)
 {
     if (m.strok == 0)
@@ -89,10 +99,11 @@ Verdikt pryachemVFail(const Matrichka& m, const string& put)
         bool est = filesystem::exists(imya);
         if (imya.filename().empty() || (est && !filesystem::is_regular_file(imya)))
             return {FailNeOtkrylsya, 0, "Укажите путь к обычному файлу."};
+        // podtverdit из dialog.cpp на случай если файл уже есть
         if (est && !podtverdit("Файл " + put + " уже существует. Перезаписать (д/н)? "))
             return {Peredumal, 0, "Запись отменена. Файл не изменён."};
 
-        // временный каталог рядом с файлом принадлежит только этой операции
+        // своё временное место рядом с файлом. чужая папка с таким именем не подойдёт
         long long nom = chrono::steady_clock::now().time_since_epoch().count();
         papka = imya.parent_path() / (".matrix-" + to_string(nom));
         temp = papka / "data.txt";
@@ -100,15 +111,18 @@ Verdikt pryachemVFail(const Matrichka& m, const string& put)
         if (!sozdana)
             return {FailNeOtkrylsya, 0, "Не удалось создать временный каталог."};
 
+        // режим binary нужен для точных позиций в файле. внутри всё равно текст
         ofstream f(temp, ios::binary);
         if (!f)
             throw FailNeOtkrylsya;
         cout << "Запись... " << flush;
+        // zapisatStroki выше в этом файле уже закрыла поток и вернула фактическое k
         long long kol = zapisatStroki(m, f);
         long long razm = filesystem::file_size(temp);
 
         string s = "Матрица сохранена в " + put + ".\n";
         s += "Записей: " + to_string(kol) + ", байт: " + to_string(razm) + ".";
+        // у ф2 из postroenie.cpp свои ограничения даже если на диск всё влезло
         if (kol > MAX_ZAPISEI)
             s += "\nФ2 не загрузит этот файл — больше 10 000 000 записей.";
         else if (10 * kol > 1LL * m.strok * m.stolbcov)
@@ -116,10 +130,11 @@ Verdikt pryachemVFail(const Matrichka& m, const string& put)
         else
             s += "\nФайл можно снова загрузить через Ф2.";
 
-        // заменяем старый файл только после успешной записи и закрытия
+        // вдруг за время записи по этому пути уже появился файл
         if (!est && filesystem::exists(imya))
             throw FailNeZapisalsya;
         Verdikt v = {Otlichno, 0, s};
+        // только теперь у готового файла будет нужное имя
         filesystem::rename(temp, imya);
         filesystem::remove(papka, oshibka);
         return v;
@@ -138,6 +153,7 @@ Verdikt pryachemVFail(const Matrichka& m, const string& put)
         kod = PamyatKonchilas;
     }
 
+    // при ошибке уборка только в своей временной папке
     if (sozdana)
     {
         filesystem::remove(temp, oshibka);
@@ -149,5 +165,6 @@ Verdikt pryachemVFail(const Matrichka& m, const string& put)
         return {kod, 0, "Ошибка записи. Исходный файл не изменён."};
     if (kod == PamyatKonchilas)
         return {kod, 0, "Недостаточно памяти для записи."};
+    // остальные ошибки от расчёта обратной. текст из lu.cpp
     return oshibkaLU(kod);
 }

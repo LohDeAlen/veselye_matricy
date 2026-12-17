@@ -1,26 +1,30 @@
-#include "dialog.h"
-#include "konsol.h"
-#include <iostream>
-#include <cstdlib>
-#include <cerrno>
-#include <climits>
-#include <cmath>
+#include "dialog.h"  // наши вопросы и две команды для выхода из диалога
+#include "konsol.h"  // панель с подсказками под вопросом
+#include <iostream>  // cin для ответа с клавиатуры и cout для текста вопроса
+#include <cstdlib>  // strtol для целого числа и strtof со strtod для дробных
+#include <cerrno>  // по errno и ERANGE видно что число не влезло в long
+#include <climits>  // границы int перед переходом от long к int
+#include <cmath>  // isfinite отсеивает бесконечность и nan
 
 using namespace std;
 
+// короткое да в обеих раскладках для подтверждения и выхода
 static bool da(const string& s)
 {
     return s == "д" || s == "Д" || s == "y" || s == "Y";
 }
 
+// а это варианты нет для тех же вопросов в dialog.cpp
 static bool net(const string& s)
 {
     return s == "н" || s == "Н" || s == "n" || s == "N";
 }
 
+// пробелы по краям лишние а внутри пути к файлу вполне законные
 static void ubratProbely(string& s)
 {
     size_t nachalo = s.find_first_not_of(" \t\r");
+    // если кроме пробелов ничего нет то и вырезать нечего
     if (nachalo == string::npos)
     {
         s.clear();
@@ -31,6 +35,7 @@ static void ubratProbely(string& s)
     s = s.substr(nachalo, konec - nachalo + 1);
 }
 
+// справка по h прямо посреди вопроса из vopros
 static void pokazatSpravku()
 {
     cout << "Введите ответ и нажмите Enter. B или «назад» — отмена, Q — выход.\n"
@@ -43,9 +48,12 @@ static void pokazatSpravku()
          << "Просмотр [4]: N/P — вниз/вверх, </> — влево/вправо, G — перейти к (i, j).\n";
 }
 
+// свой вопрос без vopros иначе ещё одна q опять привела бы сюда
 static void sprositOVyhode()
 {
     string otvet;
+
+    // после q до ответа д или н. при конце ввода тоже выход
     while (true)
     {
         cout << "Матрицы в памяти будут потеряны. Выйти (д/н)? ";
@@ -58,22 +66,29 @@ static void sprositOVyhode()
     }
 }
 
+
+// отсюда в main.cpp уходит либо обычный ответ либо команда через throw
 string vopros(const string& tekst, bool vyborSlota, const char* panel)
 {
     string s;
+
+    // до первого обычного ответа. после справки или отказа от выхода вопрос тот же
+    // назад и выход прерывают диалог целиком
     while (true)
     {
+        // обе функции для строки команд из konsol.cpp
         podgotovitStrokuKomand(panel);
         cout << tekst;
         if (!getline(cin, s))
             throw Vyhod;
         ubratStrokuKomand(panel);
+        // тут уже местная ubratProbely
         ubratProbely(s);
 
         if (s == "назад")
             throw Nazad;
 
-        // при выборе слота буква b обозначает вторую матрицу
+        // в выборе слота b это матрица. для отмены там есть слово «назад»
         if (!vyborSlota && (s == "B" || s == "b"))
             throw Nazad;
         if (s == "H" || s == "h")
@@ -90,8 +105,10 @@ string vopros(const string& tekst, bool vyborSlota, const char* panel)
     }
 }
 
+// для замены слота или файла нужен явный ответ из местных da и net
 bool podtverdit(const string& tekst)
 {
+    // с первого вопроса до да или нет. отмена и выход через vopros
     while (true)
     {
         string s = vopros(tekst);
@@ -103,14 +120,17 @@ bool podtverdit(const string& tekst)
     }
 }
 
+// общий ввод целого для пунктов меню размеров и номеров записей
 int celoe(const string& tekst, int minimum, int maksimum, const char* panel)
 {
+    // пока нет целого в заданных границах без хвоста. отмена как в vopros
     while (true)
     {
         string otvet = vopros(tekst, false, panel);
         size_t pos = 0;
         int x = 0;
 
+        // celoePole отсюда же отдаёт число и место сразу за ним
         if (celoePole(otvet, pos, x))
         {
             bool vNorme = x >= minimum && x <= maksimum;
@@ -122,6 +142,7 @@ int celoe(const string& tekst, int minimum, int maksimum, const char* panel)
     }
 }
 
+// после числа годится конец текста или пробельный символ
 static bool granicaPolya(const string& tekst, size_t poziciya)
 {
     if (poziciya == tekst.size())
@@ -133,6 +154,7 @@ static bool granicaPolya(const string& tekst, size_t poziciya)
     return c == ' ' || c == '\t' || c == '\r' || c == '\v' || c == '\f' || c == '\n';
 }
 
+// между полями файла правила строже чем в конце строки
 bool razdelitel(const string& tekst, size_t poziciya)
 {
     if (poziciya >= tekst.size())
@@ -142,23 +164,27 @@ bool razdelitel(const string& tekst, size_t poziciya)
     return c == ' ' || c == '\t';
 }
 
+// если дальше одни пробелы то полей больше нет
 bool konecStroki(const string& tekst, size_t poziciya)
 {
     return tekst.find_first_not_of(" \t\r\v\f\n", poziciya) == string::npos;
 }
 
+
+// одно целое с текущей позиции. при ошибке позиция останется прежней
 bool celoePole(const string& tekst, size_t& poziciya, int& x)
 {
     const char* nachalo = tekst.c_str() + poziciya;
     char* konec = nullptr;
     errno = 0;
+    // десятка здесь основание системы счисления даже для 007
     long chislo = strtol(nachalo, &konec, 10);
     if (konec == nachalo || errno == ERANGE)
         return false;
     if (chislo < INT_MIN || chislo > INT_MAX)
         return false;
 
-    // проверяем символ сразу за числом
+    // после 12 в «12кг» указатель как раз на к. такое число не годится
     size_t dalshe = konec - tekst.c_str();
     if (!granicaPolya(tekst, dalshe))
         return false;
@@ -167,9 +193,10 @@ bool celoePole(const string& tekst, size_t& poziciya, int& x)
     return true;
 }
 
+// strtof и strtod из cstdlib понимают ещё и шестнадцатеричные числа. здесь они лишние
 static bool desyatichnoePole(const string& tekst, size_t nachalo, size_t konec)
 {
-    // пропускаем только десятичную запись
+    // от nachalo до konec без правой границы. при x или X сразу отказ от записи вида 0x...
     for (size_t i = nachalo; i < konec; i++)
     {
         if (tekst[i] == 'x' || tekst[i] == 'X')
@@ -178,6 +205,7 @@ static bool desyatichnoePole(const string& tekst, size_t nachalo, size_t konec)
     return true;
 }
 
+// значение для ячейки из ф1 или ф2. дальше в строке могут быть другие поля
 bool drobnoePole(const string& tekst, size_t& poziciya, float& x)
 {
     const char* nachalo = tekst.c_str() + poziciya;
@@ -186,7 +214,7 @@ bool drobnoePole(const string& tekst, size_t& poziciya, float& x)
     if (konec == nachalo || !isfinite(chislo))
         return false;
 
-    // проверяем символ сразу за числом
+    // конец числа ещё не гарантия конца поля. проверка та же что в celoePole
     size_t dalshe = konec - tekst.c_str();
     if (!granicaPolya(tekst, dalshe))
         return false;
@@ -197,6 +225,7 @@ bool drobnoePole(const string& tekst, size_t& poziciya, float& x)
     return true;
 }
 
+// для процента в ф3 нужен весь ответ целиком и точность double
 bool chislo(const string& tekst, double& x)
 {
     const char* nachalo = tekst.c_str();

@@ -1,25 +1,27 @@
-#include "matrichka.h"
-#include "dialog.h"
-#include <algorithm>
-#include <chrono>
-#include <cmath>
-#include <cstdlib>
-#include <ctime>
-#include <filesystem>
-#include <fstream>
-#include <iostream>
-#include <limits>
-#include <new>
-#include <unordered_set>
-#include <vector>
+#include "matrichka.h"  // записи матрицы, лимиты и сравнение координат ranshe
+#include "dialog.h"  // вопросы с клавиатуры и разбор полей файла
+#include <algorithm>  // sort для порядка по строке и столбцу
+#include <chrono>  // steady_clock для отсчёта пяти минут без привязки к часам на стене
+#include <cmath>  // fabs для модуля, isfinite для проверки числа и llround для округления
+#include <cstdlib>  // rand для случайных чисел и srand для старта генератора
+#include <ctime>  // время в секундах для srand
+#include <filesystem>  // путь к файлу из текста в utf-8 в том числе с русскими буквами
+#include <fstream>  // поток ifstream для чтения матрицы с диска
+#include <iostream>  // cout для подсказок и ошибок ввода
+#include <limits>  // верхняя граница float перед записью значения
+#include <new>  // bad_alloc на случай нехватки памяти
+#include <unordered_set>  // занятые ячейки ф3 для быстрой проверки повторов
+#include <vector>  // строки файла вместе с их номерами до сортировки
 
 using namespace std;
 
+// проверка одной стороны матрицы для ф2 и ф3
 static bool razmerVNorme(int x)
 {
     return x >= 1 && x <= MAX_RAZMER;
 }
 
+// местная проверка времени для загрузки и генерации
 static void proveritVremya(chrono::steady_clock::time_point start)
 {
     chrono::steady_clock::duration proshlo = chrono::steady_clock::now() - start;
@@ -27,9 +29,9 @@ static void proveritVremya(chrono::steady_clock::time_point start)
         throw Zasidelis;
 }
 
+// общий конец ф1–ф3. k это занятые места а vmestimost ещё и запас
 static Verdikt zavershit(Matrichka& m, int n, int p, int k, int vmestimost, Zapisulka*& zapisi)
 {
-    // заменяем старую матрицу только после успешного построения
     Matrichka novaya = {};
     novaya.strok = n;
     novaya.stolbcov = p;
@@ -38,21 +40,27 @@ static Verdikt zavershit(Matrichka& m, int n, int p, int k, int vmestimost, Zapi
     novaya.vid = Obychnaya;
     novaya.zapisulki = zapisi;
 
+    // pereezzhaem из matrichka.cpp отдаёт массив слоту. старый указатель уже лишний
     pereezzhaem(novaya, m);
     zapisi = nullptr;
     return {Otlichno, 0, {}};
 }
 
-// ввод с клавиатуры
+
+// ф1. номера строк только вверх и внутри строки столбцы тоже по порядку
 Verdikt nabivaemRuchkami(Matrichka& m)
 {
     Zapisulka* zapisi = nullptr;
     try
     {
+        // celoe из dialog.cpp само переспросит если размер не годится
         int n = celoe("Число строк: ", 1, MAX_RAZMER);
         int p = celoe("Число столбцов: ", 1, MAX_RAZMER);
+        // limitZapisei из matrichka.cpp учитывает и 10 процентов и общий предел
         int limit = limitZapisei(n, p);
         int k = 0, vmestimost = 0, predStr = 0;
+
+        // пока есть место и после predStr ещё возможна строка. ноль вместо номера это конец ввода
         while (k < limit && predStr < n)
         {
             int i = celoe("Строка (0 — закончить): ", 0, n);
@@ -65,8 +73,11 @@ Verdikt nabivaemRuchkami(Matrichka& m)
             }
             predStr = i;
             int pred = 0;
+
+            // с начала выбранной строки до лимита записей или отдельного нуля вместо столбца
             while (k < limit)
             {
+                // vopros и разбор полей из dialog.cpp. pos потом укажет на хвост после номера
                 string otvet = vopros("Столбец и значение (0 — следующая строка): ");
                 size_t pos = 0;
                 int j = 0;
@@ -80,6 +91,7 @@ Verdikt nabivaemRuchkami(Matrichka& m)
                 }
                 if (j == 0)
                 {
+                    // ноль с чем-то ещё уже не команда
                     if (konecStroki(otvet, pos))
                         break;
                     cout << "Для перехода введите только 0.\n";
@@ -87,20 +99,24 @@ Verdikt nabivaemRuchkami(Matrichka& m)
                 }
                 string ostatok = otvet.substr(pos);
                 double x = 0;
+
+                // сначала остаток ответа. до конечного числа в пределах float или отмены ввода
                 while (true)
                 {
+                    // chislo из dialog.cpp требует одно число на весь остаток
                     if (chislo(ostatok, x) && fabs(x) <= numeric_limits<float>::max())
                         break;
                     ostatok = vopros("Введите конечное значение выбранного элемента: ");
                 }
 
+                // этот столбец уже занят по порядку даже если само значение почти ноль
                 pred = j;
                 float a = static_cast<float>(x);
                 if (fabs(a) < EPS)
                     continue;
                 if (k == vmestimost)
                 {
-                    // увеличиваем массив вдвое, пока хватает лимита
+                    // первый размер один. дальше вдвое больше но в пределах лимита
                     int razm = 2 * vmestimost;
                     if (razm == 0)
                         razm = 1;
@@ -108,6 +124,8 @@ Verdikt nabivaemRuchkami(Matrichka& m)
                         razm = limit;
 
                     Zapisulka* temp = new Zapisulka[razm];
+
+                    // от нуля до k без самого k. в новый массив только занятая часть
                     for (int t = 0; t < k; t++)
                     {
                         temp[t] = zapisi[t];
@@ -126,8 +144,10 @@ Verdikt nabivaemRuchkami(Matrichka& m)
         }
         if (k == limit)
             cout << "Достигнут предел числа ненулевых элементов.\n";
+        // zavershit выше в этом файле. до этого места старая матрица цела
         return zavershit(m, n, p, k, vmestimost, zapisi);
     }
+    // команда из dialog.cpp. при выходе после очистки дело уже за main.cpp
     catch (Komanda komanda)
     {
         delete[] zapisi;
@@ -147,13 +167,14 @@ Verdikt nabivaemRuchkami(Matrichka& m)
     }
 }
 
+// номер строки нужен для ошибки даже после перестановки записей
 struct StrokaFaila
 {
     Zapisulka zapis;
     int nomer;
 };
 
-// для одинаковых координат сохраняем порядок строк файла
+// порядок для sort из ф2. при равных координатах раньше та что выше в файле
 static bool ransheVFaile(const StrokaFaila& a, const StrokaFaila& b)
 {
     if (a.zapis.stroka != b.zapis.stroka)
@@ -163,7 +184,8 @@ static bool ransheVFaile(const StrokaFaila& a, const StrokaFaila& b)
     return a.nomer < b.nomer;
 }
 
-// загрузка матрицы
+
+// ф2. сначала заголовок и все записи с номерами строк потом сортировка
 Verdikt tyanemIzFaila(const string& put, Matrichka& m)
 {
     int nomer = 0;
@@ -178,18 +200,22 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
         string s;
         int n = 0, p = 0, k = 0;
         vector<StrokaFaila> stroki;
+
+        // с первой строки пока getline даёт следующую. при ошибке формата выход сразу
         while (getline(f, s))
         {
             nomer++;
+            // proveritVremya отсюда же. пустые строки и комментарии тоже отнимают время
             proveritVremya(start);
             size_t nach = s.find_first_not_of(" \t\r");
             if (nach == string::npos || s[nach] == '#')
                 continue;
             size_t pos = nach;
 
-            // первая строка с данными содержит размеры и число записей
+            // пока n равно нулю заголовка ещё нет. в нём размеры и число записей
             if (n == 0)
             {
+                // разбор из dialog.cpp. после каждого числа pos на разделителе или в конце
                 bool verno = celoePole(s, pos, n);
                 if (verno)
                     verno = razdelitel(s, pos);
@@ -209,6 +235,7 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
                     return {FailKrivoi, nomer, "Ошибка заголовка n m k."};
                 if (k > MAX_ZAPISEI)
                     return {NeVlezaet, nomer, "Превышен предел 10 000 000 записей."};
+                // десятая часть без дробей. 10 * k не должно быть больше числа ячеек
                 long long vsego = 1LL * n * p;
                 if (10LL * k > vsego)
                     return {NeRazrezhennaya, nomer, "По заголовку плотность больше 10 %."};
@@ -219,7 +246,7 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
             if (stroki.size() == static_cast<size_t>(k))
                 return {FailKrivoi, nomer, "Лишняя запись после k строк."};
 
-            // координаты и значение
+            // после заголовка формат другой. строка столбец и значение
             Zapisulka z = {};
             bool verno = celoePole(s, pos, z.stroka);
             if (verno)
@@ -230,6 +257,7 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
             if (verno)
                 verno = razdelitel(s, pos);
             if (verno)
+                // drobnoePole из dialog.cpp для самого значения. за ним только пробелы
                 verno = drobnoePole(s, pos, z.znachenie);
 
             if (verno)
@@ -243,26 +271,31 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
 
             stroki.push_back({z, nomer});
         }
+        // обычный конец файла и сбой чтения это разные случаи
         if (f.bad())
             return {FailKrivoi, nomer + 1, "Сбой чтения файла."};
         if (n == 0 || static_cast<int>(stroki.size()) != k)
             return {FailKrivoi, nomer + 1, "Файл закончился раньше ожидаемого."};
 
-        // после сортировки повторы окажутся рядом
+        // sort из algorithm с местной ransheVFaile ставит повторы рядом
         sort(stroki.begin(), stroki.end(), ransheVFaile);
 
         if (k > 0)
             zapisi = new Zapisulka[k];
         int skolko = 0;
+
+        // с нулевой записи до k - 1. при повторе сразу ошибка с номером строки файла
         for (int i = 0; i < k; i++)
         {
             const Zapisulka& z = stroki[i].zapis;
+            // ranshe из matrichka.h. раз порядок уже есть то сосед не раньше только при совпадении
             if (i > 0 && !ranshe(stroki[i - 1].zapis, z))
             {
                 delete[] zapisi;
                 zapisi = nullptr;
                 return {FailKrivoi, stroki[i].nomer, "Координаты элемента повторяются."};
             }
+            // почти нули мимо массива. поэтому skolko может быть меньше k
             if (fabs(z.znachenie) >= EPS)
             {
                 zapisi[skolko] = z;
@@ -294,6 +327,8 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
     }
 }
 
+
+// ф3. сколько целых записей получится при таком проценте
 Verdikt skolkoGenerirovat(const Receptik& recept, int& skolko)
 {
     int n = recept.strok;
@@ -306,9 +341,11 @@ Verdikt skolkoGenerirovat(const Receptik& recept, int& skolko)
 
     long long vsego = 1LL * n * p;
     double kol = vsego * recept.plotnost / 100;
+    // например 10 % от 9 это 0.9 ячейки. после округления одна а это уже больше 10 %
     long long k = llround(kol);
     if (k > MAX_ZAPISEI)
         return {NeVlezaet, 0, "Слишком много записей. Введите меньший процент."};
+    // отсюда вторая проверка по limitZapisei из matrichka.cpp
     if (k > limitZapisei(n, p))
         return {NeRazrezhennaya,
                 0,
@@ -317,21 +354,26 @@ Verdikt skolkoGenerirovat(const Receptik& recept, int& skolko)
     return {Otlichno, 0, ""};
 }
 
+// случайный номер ячейки для ф3. вся матрица тут как одна длинная строка
 static long long sluchainayaPoziciya(long long vsego)
 {
-    // одного rand может не хватить для номера ячейки
+    // один rand даёт цифру от 0 до RAND_MAX поэтому основание на единицу больше
     const long long osnova = 1LL + RAND_MAX;
     long long granica = osnova;
+    // с одного разряда до первой степени основания которой хватит на все ячейки
     while (granica < vsego)
         granica *= osnova;
 
-    // оставляем целое число полных наборов позиций
+    // например из 10 вариантов на 4 ячейки годятся 0..7. с 8 и 9 первым двум везло бы чаще
     long long ostatok = granica % vsego;
     long long limit = granica - ostatok;
     long long nomer = 0;
+    // хотя бы одна попытка. если номер попал в хвост от limit и выше то ещё раз
     do
     {
         nomer = rand();
+
+        // после первого rand ещё по цифре пока вес разряда меньше granica
         for (long long razryad = osnova; razryad < granica; razryad *= osnova)
         {
             nomer *= osnova;
@@ -341,9 +383,10 @@ static long long sluchainayaPoziciya(long long vsego)
     return nomer % vsego;
 }
 
+// значение для ф3 из двух кусков диапазона без почти нулевой середины
 static float sluchainoeZnachenie(float minimum, float maksimum)
 {
-    // отрезаем значения между -eps и eps
+    // kon это правый край отрицательного куска а nach левый край положительного
     double kon = maksimum;
     if (kon > -EPS)
         kon = -EPS;
@@ -351,7 +394,7 @@ static float sluchainoeZnachenie(float minimum, float maksimum)
     if (nach < EPS)
         nach = EPS;
 
-    // длины отрицательной и положительной частей диапазона
+    // если целый кусок за пределами диапазона то его длина ноль
     double otric = kon - minimum;
     double polozh = maksimum - nach;
     if (otric < 0)
@@ -360,7 +403,7 @@ static float sluchainoeZnachenie(float minimum, float maksimum)
         polozh = 0;
     double len = otric + polozh;
 
-    // подходят только крайние точки
+    // при нулевой длине могут остаться сами точки -eps или eps
     if (len == 0)
     {
         if (minimum > -EPS)
@@ -372,6 +415,7 @@ static float sluchainoeZnachenie(float minimum, float maksimum)
         return maksimum;
     }
 
+    // оба куска как одна лента. pos это расстояние от её начала
     double dolya = rand() / (RAND_MAX + 1.0);
     double pos = dolya * len;
     double x = 0;
@@ -384,6 +428,7 @@ static float sluchainoeZnachenie(float minimum, float maksimum)
     }
     else
     {
+        // во втором куске отсчёт заново от nach
         double otstup = pos - otric;
         x = nach + otstup;
         if (x > maksimum)
@@ -393,9 +438,12 @@ static float sluchainoeZnachenie(float minimum, float maksimum)
     return static_cast<float>(x);
 }
 
+
+// ф3 из меню генерации. случайные места отдельно от случайных значений
 Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
 {
     int k = 0;
+    // skolkoGenerirovat выше в этом файле. k это цель а не число попыток
     Verdikt v = skolkoGenerirovat(recept, k);
     if (v.nastroenie != Otlichno)
         return v;
@@ -413,9 +461,11 @@ Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
     try
     {
         chrono::steady_clock::time_point start = chrono::steady_clock::now();
+        // для матрицы из нулей даже массив не нужен
         if (k == 0)
             return zavershit(m, n, p, 0, 0, zapisi);
 
+        // время для srand только один раз за запуск. иначе за одну секунду могли бы выйти близнецы
         static bool zapushchen = false;
         if (!zapushchen)
         {
@@ -428,24 +478,30 @@ Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
         unordered_set<long long> zanyato;
         zanyato.reserve(k);
         int i = 0;
+
+        // от нуля до k разных мест. повтор не меняет i а по лимиту времени выход через throw
         while (i < k)
         {
             if (i % 4096 == 0)
                 proveritVremya(start);
+            // sluchainayaPoziciya отсюда же даёт номер от нуля до vsego - 1
             long long pos = sluchainayaPoziciya(vsego);
-            // вставка сразу показывает, встречалась ли позиция раньше
+            // у insert второе поле ответа ложное если место уже занято
             bool novaya = zanyato.insert(pos).second;
             if (!novaya)
                 continue;
 
-            // позиции начинаются с нуля, координаты с единицы
+            // при пяти столбцах номер 7 это вторая строка и третий столбец
             int str = static_cast<int>(pos / p) + 1;
             int st = static_cast<int>(pos % p) + 1;
             zapisi[i].stroka = str;
             zapisi[i].stolbec = st;
+
+            // значение из местной sluchainoeZnachenie уже вне промежутка около нуля
             zapisi[i].znachenie = sluchainoeZnachenie(recept.minimum, recept.maksimum);
             i++;
         }
+        // порядок для дальнейшего поиска. sort из algorithm и ranshe из matrichka.h
         if (i > 1)
             sort(zapisi, zapisi + i, ranshe);
         proveritVremya(start);

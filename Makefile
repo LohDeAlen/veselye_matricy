@@ -1,8 +1,8 @@
-# выбираем компилятор и предупреждения для сборки
+# компилятор и предупреждения для сборки
 CXX ?= g++
 CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 
-# если поменяется исходник или заголовок, пересобираем программу
+# при изменении любого из этих файлов нужна новая сборка
 SOURCES := main.cpp dialog.cpp konsol.cpp matrichka.cpp postroenie.cpp operacii.cpp lu.cpp prosmotr.cpp zapis.cpp
 HEADERS := dialog.h konsol.h matrichka.h lu.h
 

@@ -1,12 +1,13 @@
-#include "matrichka.h"
-#include <algorithm>
-#include <chrono>
-#include <cmath>
-#include <limits>
-#include <new>
+#include "matrichka.h"  // матрицы, действия ф4 и ranshe для сравнения координат
+#include <algorithm>  // sort для номеров столбцов готовой строки
+#include <chrono>  // время от старта операции до очередной проверки
+#include <cmath>  // isfinite для проверки результата и fabs для его модуля
+#include <limits>  // максимальное значение float перед переходом от double
+#include <new>  // bad_alloc если не хватило памяти под массивы
 
 using namespace std;
 
+// ф4 из main.cpp. для произведения важны внутренние размеры а для суммы оба размера
 Verdikt proveritOperandy(const Matrichka& x, const Matrichka& y, Fokus fokus)
 {
     if (x.strok == 0 || y.strok == 0)
@@ -30,29 +31,35 @@ Verdikt proveritOperandy(const Matrichka& x, const Matrichka& y, Fokus fokus)
     return {Otlichno, 0, ""};
 }
 
-// записи строки i лежат от nach[i] до nach[i + 1] без правой границы
+// начало строки i это nach[i]. конец прямо перед nach[i + 1]
 static void nachalaStrok(const Matrichka& y, int* nach)
 {
     int pos = 0;
+    // от первой строки y до последней даже если в некоторых нет записей
     for (int i = 1; i <= y.strok; i++)
     {
         nach[i] = pos;
+
+        // с текущего pos до другой строки или конца массива. у пустой строки обе границы равны
         while (pos < y.skolko && y.zapisulki[pos].stroka == i)
             pos++;
     }
+    // за последней строкой тоже нужна граница
     nach[y.strok + 1] = pos;
 }
 
+// оценка для меню ф4. одно произведение на каждую пару x[i,k] и y[k,j]
 long long skolkoUmnozhenii(const Matrichka& x, const Matrichka& y)
 {
     if (x.stolbcov != y.strok || x.skolko == 0 || y.skolko == 0)
         return 0;
 
     int* nach = new int[y.strok + 2];
+    // nachalaStrok из этого же файла даёт границы без повторного поиска
     nachalaStrok(y, nach);
 
-    // каждому x[i,k] соответствует целая строка k второй матрицы
     long long kol = 0;
+    // от первой записи x до последней. вклад каждой это длина строки k в y
     for (int i = 0; i < x.skolko; i++)
     {
         int k = x.zapisulki[i].stolbec;
@@ -62,24 +69,27 @@ long long skolkoUmnozhenii(const Matrichka& x, const Matrichka& y)
     return kol;
 }
 
+// местный таймер ф4. через пять минут выход к обработчику в kolduemArifmetiku
 static void proveritVremya(chrono::steady_clock::time_point start)
 {
     if (chrono::steady_clock::now() - start >= chrono::minutes(5))
         throw Zasidelis;
 }
 
-// добавляем только окончательное значение элемента
+// общее место для готового элемента суммы разности и произведения
 static void dopisat(Matrichka& m, int i, int j, double x)
 {
     if (!isfinite(x) || fabs(x) > numeric_limits<float>::max())
         throw Perepolnenie;
 
     float a = static_cast<float>(x);
+    // маленькие слагаемые вместе могут дать нормальное число. порог только для итога
     if (fabs(a) < EPS)
         return;
     if (m.skolko >= MAX_ZAPISEI)
         throw NeVlezaet;
 
+    // если свободных мест нет то новый массив вдвое больше в пределах лимита
     if (m.skolko == m.vmestimost)
     {
         int razm = 2 * m.vmestimost;
@@ -89,6 +99,8 @@ static void dopisat(Matrichka& m, int i, int j, double x)
             razm = MAX_ZAPISEI;
 
         Zapisulka* temp = new Zapisulka[razm];
+
+        // от нулевой записи до последней занятой. свободный хвост не нужен
         for (int k = 0; k < m.skolko; k++)
         {
             temp[k] = m.zapisulki[k];
@@ -106,6 +118,8 @@ static void dopisat(Matrichka& m, int i, int j, double x)
     m.skolko++;
 }
 
+
+// два отсортированных массива. i указывает в x а j в y
 static void slozhitIliVychest(const Matrichka& x, const Matrichka& y, Fokus fokus,
                              Matrichka& m, chrono::steady_clock::time_point start)
 {
@@ -115,19 +129,21 @@ static void slozhitIliVychest(const Matrichka& x, const Matrichka& y, Fokus foku
     if (fokus == Minus)
         znak = -1;
 
-    // идем по двум массивам, совпавшие координаты обрабатываем вместе
+    // с двух нулевых индексов пока хоть в одном массиве есть записи
     while (i < x.skolko || j < y.skolko)
     {
         if (shag % 4096 == 0)
             proveritVremya(start);
         shag++;
 
+        // ranshe из matrichka.h. если эта координата только у x то у y там ноль
         if (j == y.skolko || (i < x.skolko && ranshe(x.zapisulki[i], y.zapisulki[j])))
         {
             const Zapisulka& a = x.zapisulki[i];
             dopisat(m, a.stroka, a.stolbec, a.znachenie);
             i++;
         }
+        // если только у y то знак зависит от действия
         else if (i == x.skolko || ranshe(y.zapisulki[j], x.zapisulki[i]))
         {
             const Zapisulka& b = y.zapisulki[j];
@@ -136,6 +152,7 @@ static void slozhitIliVychest(const Matrichka& x, const Matrichka& y, Fokus foku
         }
         else
         {
+            // одинаковое место у обоих. один итог в местную dopisat и шаг сразу в двух массивах
             const Zapisulka& a = x.zapisulki[i];
             const Zapisulka& b = y.zapisulki[j];
             double sum = a.znachenie;
@@ -147,6 +164,7 @@ static void slozhitIliVychest(const Matrichka& x, const Matrichka& y, Fokus foku
     }
 }
 
+// строка результата это сумма строк y с коэффициентами из строки x
 static void umnozhitStroki(const Matrichka& x, const Matrichka& y, Matrichka& m,
                            chrono::steady_clock::time_point start)
 {
@@ -158,30 +176,34 @@ static void umnozhitStroki(const Matrichka& x, const Matrichka& y, Matrichka& m,
     try
     {
         nach = new int[y.strok + 2];
+        // границы из местной nachalaStrok. остальные три массива на одну строку ответа
         nachalaStrok(y, nach);
         stolbcy = new int[y.stolbcov];
         metka = new int[y.stolbcov + 1]();
         sum = new double[y.stolbcov + 1]();
 
         int pos = 0;
+        // от pos равного нулю до конца записей x. один круг на непустую строку
         while (pos < x.skolko)
         {
             proveritVremya(start);
             int i = x.zapisulki[pos].stroka;
             int kol = 0;
 
-            // умножаем x[i,k] только на ненулевые y[k,j]
+            // с первой записи строки i пока номер тот же и массив x ещё не кончился
             while (pos < x.skolko && x.zapisulki[pos].stroka == i)
             {
                 int k = x.zapisulki[pos].stolbec;
                 double a = x.zapisulki[pos].znachenie;
+
+                // от начала строки k в y до начала следующей без правой границы
                 for (int t = nach[k]; t < nach[k + 1]; t++)
                 {
                     if (t % 4096 == 0)
                         proveritVremya(start);
 
                     int j = y.zapisulki[t].stolbec;
-                    // метка хранит номер строки, даже если сумма стала нулем
+                    // метка i значит столбец уже был в этой строке даже если сумма опять ноль
                     if (metka[j] != i)
                     {
                         metka[j] = i;
@@ -189,13 +211,16 @@ static void umnozhitStroki(const Matrichka& x, const Matrichka& y, Matrichka& m,
                         stolbcy[kol] = j;
                         kol++;
                     }
+                    // очередное слагаемое для ячейки i,j это x[i,k] на y[k,j]
                     sum[j] += a * y.zapisulki[t].znachenie;
                 }
                 pos++;
             }
 
-            // перебираем только те столбцы, где были произведения
+            // sort из algorithm нужен только для столбцов где были слагаемые
             sort(stolbcy, stolbcy + kol);
+
+            // от нуля до kol - 1 по этим столбцам. нулевые итоги отсеет dopisat
             for (int t = 0; t < kol; t++)
             {
                 int j = stolbcy[t];
@@ -203,6 +228,7 @@ static void umnozhitStroki(const Matrichka& x, const Matrichka& y, Matrichka& m,
             }
         }
     }
+    // при ошибке все четыре массива больше не нужны. сама ошибка дальше в ф4
     catch (...)
     {
         delete[] nach;
@@ -218,13 +244,15 @@ static void umnozhitStroki(const Matrichka& x, const Matrichka& y, Matrichka& m,
     delete[] sum;
 }
 
+
+// вход в ф4 из main.cpp. обе ветки расчёта выше в operacii.cpp
 Verdikt kolduemArifmetiku(const Matrichka& x, const Matrichka& y, Fokus fokus, Matrichka& r)
 {
     Verdikt v = proveritOperandy(x, y, fokus);
     if (v.nastroenie != Otlichno)
         return v;
 
-    // r может быть одним из операндов
+    // результат пока отдельно. вдруг r ещё нужен как один из исходных слотов
     Matrichka temp = {};
     temp.strok = x.strok;
     temp.stolbcov = y.stolbcov;
@@ -235,6 +263,7 @@ Verdikt kolduemArifmetiku(const Matrichka& x, const Matrichka& y, Fokus fokus, M
         chrono::steady_clock::time_point start = chrono::steady_clock::now();
         if (fokus == Umnozhit)
         {
+            // если хотя бы один массив пуст то и в произведении одни нули
             if (x.skolko > 0 && y.skolko > 0)
                 umnozhitStroki(x, y, temp, start);
         }
@@ -245,6 +274,7 @@ Verdikt kolduemArifmetiku(const Matrichka& x, const Matrichka& y, Fokus fokus, M
     }
     catch (Nastroenie kod)
     {
+        // otpuskaemNaVolyu из matrichka.cpp освобождает только неудачный результат
         otpuskaemNaVolyu(temp);
         if (kod == Perepolnenie)
             return {kod, 0, "Значение результата выходит за диапазон float."};
@@ -263,6 +293,7 @@ Verdikt kolduemArifmetiku(const Matrichka& x, const Matrichka& y, Fokus fokus, M
         throw;
     }
 
+    // pereezzhaem из matrichka.cpp меняет содержимое r после всех проверок
     pereezzhaem(temp, r);
     return v;
 }

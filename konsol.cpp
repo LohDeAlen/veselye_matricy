@@ -1,18 +1,19 @@
-#include "konsol.h"
-#include <iostream>
+#include "konsol.h"  // названия цветов и функции для экрана
+#include <iostream>  // cout для текста и flush для вывода без задержки
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include <windows.h>
+#include <windows.h>  // режимы консоли windows, кодировка и ширина окна
 #else
-#include <cstdlib>
-#include <sys/ioctl.h>
-#include <unistd.h>
+#include <cstdlib>  // getenv для типа терминала из переменной TERM
+#include <sys/ioctl.h>  // запрос размера окна через ioctl
+#include <unistd.h>  // isatty и номера стандартных потоков ввода и вывода
 #endif
 
 using namespace std;
 
+// если вместо окна файл то цветовые коды в нём ни к чему
 static bool terminal = false;
 
 #ifdef _WIN32
@@ -22,10 +23,11 @@ static UINT kodovayaStranicaVyvoda = 0;
 static DWORD rezhimVyvoda = 0;
 #endif
 
+// настройка один раз при запуске из main.cpp
 void nastroitKonsol()
 {
 #ifdef _WIN32
-    // запоминаем настройки для выхода из программы
+    // старые настройки нужны в zavershitKonsol при выходе
     vyvod = GetStdHandle(STD_OUTPUT_HANDLE);
     HANDLE vvod = GetStdHandle(STD_INPUT_HANDLE);
     DWORD rezhimVvoda = 0;
@@ -42,12 +44,14 @@ void nastroitKonsol()
     SetConsoleOutputCP(CP_UTF8);
     if (konsolnyiVvod)
     {
+        // эти флаги нужны чтобы консоль понимала команды цвета и курсора
         DWORD novyiRezhim = rezhimVyvoda;
         novyiRezhim |= ENABLE_PROCESSED_OUTPUT;
         novyiRezhim |= ENABLE_VIRTUAL_TERMINAL_PROCESSING;
         terminal = SetConsoleMode(vyvod, novyiRezhim) != 0;
     }
 #else
+    // в linux оба потока должны быть связаны с терминалом
     if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO))
         return;
     const char* tip = getenv("TERM");
@@ -56,6 +60,7 @@ void nastroitKonsol()
 #endif
 }
 
+// на выходе цвет по умолчанию и прежние кодировки консоли
 void zavershitKonsol()
 {
     if (terminal)
@@ -70,10 +75,12 @@ void zavershitKonsol()
 #endif
 }
 
+// cvet из этого файла возвращает код для cout. сам текст идёт следом
 const char* cvet(Cvet ton)
 {
     if (!terminal)
         return "";
+    // в кодах 38 отвечает за буквы а 48 за фон. после двойки красный зелёный синий
     switch (ton)
     {
         case Osnovnoi:
@@ -96,6 +103,7 @@ const char* cvet(Cvet ton)
     return "";
 }
 
+// сначала очистка экрана потом курсор в левый верхний угол
 void ochistitEkran()
 {
     if (terminal)
@@ -104,6 +112,7 @@ void ochistitEkran()
         cout << '\n';
 }
 
+// если ширина неизвестна то запасной вариант на 106 знакомест
 int shirinaKonsoli()
 {
 #ifdef _WIN32
@@ -123,10 +132,12 @@ int shirinaKonsoli()
     return 106;
 }
 
+// для отступов в меню нужна длина надписи в символах
 int dlinaTeksta(const string& tekst)
 {
     int dlina = 0;
-    // в utf-8 у буквы может быть несколько байтов, считаем только первый
+    // от нулевого байта до последнего. в utf-8 у русской буквы два байта
+    // второй попадает в диапазон 128..191 и второй раз в длину не идёт
     for (size_t i = 0; i < tekst.size(); i++)
     {
         unsigned char b = static_cast<unsigned char>(tekst[i]);
@@ -136,6 +147,7 @@ int dlinaTeksta(const string& tekst)
     return dlina;
 }
 
+// цвет полосы до края строки. потом опять обычный текст
 void vyvestiPolosu(const string& tekst)
 {
     cout << cvet(Polosa) << tekst;
@@ -144,6 +156,7 @@ void vyvestiPolosu(const string& tekst)
     cout << cvet(Osnovnoi);
 }
 
+// подсказка для vopros из dialog.cpp только если вся строчка влезает
 void podgotovitStrokuKomand(const char* panel)
 {
     if (!terminal || panel == nullptr)
@@ -152,12 +165,13 @@ void podgotovitStrokuKomand(const char* panel)
     if (dlina >= shirinaKonsoli())
         return;
 
-    // рисуем панель и возвращаем курсор к вопросу
+    // панель на две строки ниже вопроса. потом курсор на две строки вверх
     cout << "\n\n";
     vyvestiPolosu(panel);
     cout << "\033[2F";
 }
 
+// после ответа всё ниже курсора уже лишнее
 void ubratStrokuKomand(const char* panel)
 {
     if (terminal && panel)
