@@ -10,6 +10,7 @@
 #include <iostream>
 #include <limits>
 #include <new>
+#include <unordered_set>
 #include <vector>
 
 using namespace std;
@@ -106,7 +107,7 @@ Verdikt nabivaemRuchkami(Matrichka& m)
                     if (razm > limit)
                         razm = limit;
 
-                    Zapisulka* temp = vydelitZapisi(razm);
+                    Zapisulka* temp = new Zapisulka[razm];
                     for (int t = 0; t < k; t++)
                     {
                         temp[t] = zapisi[t];
@@ -162,158 +163,11 @@ static bool ransheVFaile(const StrokaFaila& a, const StrokaFaila& b)
     return a.nomer < b.nomer;
 }
 
-// номер второй записи с такими координатами нужен только при ошибке
-static int nomerPovtora(ifstream& f, const Zapisulka& z, chrono::steady_clock::time_point start)
-{
-    f.clear();
-    f.seekg(0);
-    string s;
-    int nom = 0;
-    bool zagolovok = true;
-    bool byl = false;
-
-    while (getline(f, s))
-    {
-        if (nom == numeric_limits<int>::max())
-            return 0;
-        nom++;
-        if (nom % 4096 == 0)
-            proveritVremya(start);
-        size_t pos = s.find_first_not_of(" \t\r");
-        if (pos == string::npos || s[pos] == '#')
-            continue;
-        if (zagolovok)
-        {
-            zagolovok = false;
-            continue;
-        }
-
-        int i = 0, j = 0;
-        if (!celoePole(s, pos, i) || !celoePole(s, pos, j))
-            return 0;
-        if (i == z.stroka && j == z.stolbec)
-        {
-            if (byl)
-                return nom;
-            byl = true;
-        }
-    }
-    return 0;
-}
-
-// читаем сразу в массив будущей матрицы
-static Verdikt chitatZapisi(ifstream& f, Matrichka& temp, int& nomer,
-                            chrono::steady_clock::time_point start)
-{
-    string s;
-    int n = 0, p = 0, k = 0;
-    int kol = 0;
-    bool poPoryadku = true;
-    StrokaFaila pred = {};
-
-    while (getline(f, s))
-    {
-        if (nomer >= numeric_limits<int>::max() - 1)
-            return {FailKrivoi, nomer, "Слишком много строк файла."};
-        nomer++;
-        if (nomer % 4096 == 0 || nomer == 1)
-            proveritVremya(start);
-        size_t pos = s.find_first_not_of(" \t\r");
-        if (pos == string::npos || s[pos] == '#')
-            continue;
-
-        if (n == 0)
-        {
-            long long chislo = 0;
-            bool verno = celoePole(s, pos, n);
-            if (verno)
-                verno = razdelitel(s, pos);
-            if (verno)
-                verno = celoePole(s, pos, p);
-            if (verno)
-                verno = razdelitel(s, pos);
-            if (verno)
-                verno = dlinnoePole(s, pos, chislo);
-            if (verno)
-                verno = konecStroki(s, pos);
-            if (!razmerVNorme(n) || !razmerVNorme(p))
-                verno = false;
-            if (!verno || chislo < 0)
-                return {FailKrivoi, nomer, "Ошибка заголовка n m k."};
-            if (chislo > limitZapisei(n, p))
-                return {NeRazrezhennaya, nomer, "По заголовку плотность больше 10 %."};
-
-            k = static_cast<int>(chislo);
-            temp.strok = n;
-            temp.stolbcov = p;
-            temp.vid = Obychnaya;
-            temp.vmestimost = k;
-            temp.zapisulki = vydelitZapisi(k);
-            continue;
-        }
-
-        if (kol == k)
-            return {FailKrivoi, nomer, "Лишняя запись после k строк."};
-
-        Zapisulka& z = temp.zapisulki[kol];
-        bool verno = celoePole(s, pos, z.stroka);
-        if (verno)
-            verno = razdelitel(s, pos);
-        if (verno)
-            verno = celoePole(s, pos, z.stolbec);
-        if (verno)
-            verno = razdelitel(s, pos);
-        if (verno)
-            verno = drobnoePole(s, pos, z.znachenie);
-        if (verno)
-            verno = konecStroki(s, pos);
-        if (!verno || z.stroka < 1 || z.stroka > n || z.stolbec < 1 || z.stolbec > p)
-            return {FailKrivoi, nomer, "Проверьте номера и значение элемента."};
-
-        if (poPoryadku)
-        {
-            StrokaFaila tek = {z, nomer};
-            if (kol > 0 && ransheVFaile(tek, pred))
-                poPoryadku = false;
-            pred = tek;
-        }
-        kol++;
-    }
-
-    if (f.bad())
-        return {FailKrivoi, nomer + 1, "Сбой чтения файла."};
-    if (n == 0 || kol != k)
-        return {FailKrivoi, nomer + 1, "Файл закончился раньше ожидаемого."};
-
-    Zapisulka* a = temp.zapisulki;
-    if (!poPoryadku)
-        sort(a, a + k, ranshe);
-
-    // сравниваем соседей до отбрасывания нулей, уплотняем тот же массив
-    for (int i = 0; i < k; i++)
-    {
-        if (i % 65536 == 0)
-            proveritVremya(start);
-        if (i > 0 && !ranshe(a[i - 1], a[i]))
-        {
-            int nom = nomerPovtora(f, a[i], start);
-            return {FailKrivoi, nom, "Координаты элемента повторяются."};
-        }
-        if (fabs(a[i].znachenie) >= EPS)
-        {
-            if (temp.skolko != i)
-                a[temp.skolko] = a[i];
-            temp.skolko++;
-        }
-    }
-    proveritVremya(start);
-    return {Otlichno, 0, ""};
-}
-
+// загрузка матрицы
 Verdikt tyanemIzFaila(const string& put, Matrichka& m)
 {
     int nomer = 0;
-    Matrichka temp = {};
+    Zapisulka* zapisi = nullptr;
     try
     {
         chrono::steady_clock::time_point start = chrono::steady_clock::now();
@@ -321,32 +175,121 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
         ifstream f(imya);
         if (!f)
             return {FailNeOtkrylsya, 0, "Не удалось открыть файл."};
+        string s;
+        int n = 0, p = 0, k = 0;
+        vector<StrokaFaila> stroki;
+        while (getline(f, s))
+        {
+            nomer++;
+            proveritVremya(start);
+            size_t nach = s.find_first_not_of(" \t\r");
+            if (nach == string::npos || s[nach] == '#')
+                continue;
+            size_t pos = nach;
 
-        Verdikt v = chitatZapisi(f, temp, nomer, start);
-        if (v.nastroenie == Otlichno)
-            pereezzhaem(temp, m);
-        else
-            otpuskaemNaVolyu(temp);
-        return v;
+            // первая строка с данными содержит размеры и число записей
+            if (n == 0)
+            {
+                bool verno = celoePole(s, pos, n);
+                if (verno)
+                    verno = razdelitel(s, pos);
+                if (verno)
+                    verno = celoePole(s, pos, p);
+
+                if (verno)
+                    verno = razdelitel(s, pos);
+                if (verno)
+                    verno = celoePole(s, pos, k);
+
+                if (verno)
+                    verno = konecStroki(s, pos);
+                if (!razmerVNorme(n) || !razmerVNorme(p))
+                    verno = false;
+                if (!verno || k < 0)
+                    return {FailKrivoi, nomer, "Ошибка заголовка n m k."};
+                if (k > MAX_ZAPISEI)
+                    return {NeVlezaet, nomer, "Превышен предел 10 000 000 записей."};
+                long long vsego = 1LL * n * p;
+                if (10LL * k > vsego)
+                    return {NeRazrezhennaya, nomer, "По заголовку плотность больше 10 %."};
+                stroki.reserve(k);
+                continue;
+            }
+
+            if (stroki.size() == static_cast<size_t>(k))
+                return {FailKrivoi, nomer, "Лишняя запись после k строк."};
+
+            // координаты и значение
+            Zapisulka z = {};
+            bool verno = celoePole(s, pos, z.stroka);
+            if (verno)
+                verno = razdelitel(s, pos);
+            if (verno)
+                verno = celoePole(s, pos, z.stolbec);
+
+            if (verno)
+                verno = razdelitel(s, pos);
+            if (verno)
+                verno = drobnoePole(s, pos, z.znachenie);
+
+            if (verno)
+                verno = konecStroki(s, pos);
+            if (z.stroka < 1 || z.stroka > n)
+                verno = false;
+            if (z.stolbec < 1 || z.stolbec > p)
+                verno = false;
+            if (!verno)
+                return {FailKrivoi, nomer, "Проверьте номера и значение элемента."};
+
+            stroki.push_back({z, nomer});
+        }
+        if (f.bad())
+            return {FailKrivoi, nomer + 1, "Сбой чтения файла."};
+        if (n == 0 || static_cast<int>(stroki.size()) != k)
+            return {FailKrivoi, nomer + 1, "Файл закончился раньше ожидаемого."};
+
+        // после сортировки повторы окажутся рядом
+        sort(stroki.begin(), stroki.end(), ransheVFaile);
+
+        if (k > 0)
+            zapisi = new Zapisulka[k];
+        int skolko = 0;
+        for (int i = 0; i < k; i++)
+        {
+            const Zapisulka& z = stroki[i].zapis;
+            if (i > 0 && !ranshe(stroki[i - 1].zapis, z))
+            {
+                delete[] zapisi;
+                zapisi = nullptr;
+                return {FailKrivoi, stroki[i].nomer, "Координаты элемента повторяются."};
+            }
+            if (fabs(z.znachenie) >= EPS)
+            {
+                zapisi[skolko] = z;
+                skolko++;
+            }
+        }
+        proveritVremya(start);
+        return zavershit(m, n, p, skolko, k, zapisi);
     }
     catch (Nastroenie oshibka)
     {
-        otpuskaemNaVolyu(temp);
+        delete[] zapisi;
         return {oshibka, nomer, "Превышен лимит 5 минут."};
     }
     catch (const filesystem::filesystem_error&)
     {
-        otpuskaemNaVolyu(temp);
+        delete[] zapisi;
         return {FailNeOtkrylsya, 0, "Не удалось обработать имя файла."};
     }
     catch (const bad_alloc&)
     {
-        otpuskaemNaVolyu(temp);
+        delete[] zapisi;
         return {PamyatKonchilas, nomer, "Недостаточно памяти для загрузки."};
     }
     catch (...)
     {
-        otpuskaemNaVolyu(temp);
+        delete[] zapisi;
         throw;
     }
 }
@@ -481,55 +424,32 @@ Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
             zapushchen = true;
         }
 
-        zapisi = vydelitZapisi(k);
-        vector<int> kol(n, 0);
-        vector<int> metka(p, 0);
-
-        // сначала выбираем строки с учетом числа свободных мест в каждой
-        int vybrano = 0;
-        long long popytka = 0;
-        while (vybrano < k)
+        zapisi = new Zapisulka[k];
+        unordered_set<long long> zanyato;
+        zanyato.reserve(k);
+        int i = 0;
+        while (i < k)
         {
-            if (popytka % 4096 == 0)
+            if (i % 4096 == 0)
                 proveritVremya(start);
-            popytka++;
-
             long long pos = sluchainayaPoziciya(vsego);
-            int i = static_cast<int>(pos / p);
-            int mesto = static_cast<int>(pos % p);
-            if (mesto < kol[i])
+            // вставка сразу показывает, встречалась ли позиция раньше
+            bool novaya = zanyato.insert(pos).second;
+            if (!novaya)
                 continue;
 
-            kol[i]++;
-            vybrano++;
+            // позиции начинаются с нуля, координаты с единицы
+            int str = static_cast<int>(pos / p) + 1;
+            int st = static_cast<int>(pos % p) + 1;
+            zapisi[i].stroka = str;
+            zapisi[i].stolbec = st;
+            zapisi[i].znachenie = sluchainoeZnachenie(recept.minimum, recept.maksimum);
+            i++;
         }
-
-        // метка действует только в текущей строке
-        int pos = 0;
-        for (int i = 0; i < n; i++)
-        {
-            int nach = pos;
-            while (pos - nach < kol[i])
-            {
-                if (popytka % 4096 == 0)
-                    proveritVremya(start);
-                popytka++;
-
-                int j = static_cast<int>(sluchainayaPoziciya(p));
-                if (metka[j] == i + 1)
-                    continue;
-                metka[j] = i + 1;
-
-                zapisi[pos].stroka = i + 1;
-                zapisi[pos].stolbec = j + 1;
-                zapisi[pos].znachenie = sluchainoeZnachenie(recept.minimum, recept.maksimum);
-                pos++;
-            }
-            if (kol[i] > 1)
-                sort(zapisi + nach, zapisi + pos, ranshe);
-        }
+        if (i > 1)
+            sort(zapisi, zapisi + i, ranshe);
         proveritVremya(start);
-        return zavershit(m, n, p, k, k, zapisi);
+        return zavershit(m, n, p, i, i, zapisi);
     }
     catch (Nastroenie oshibka)
     {

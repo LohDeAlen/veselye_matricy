@@ -618,22 +618,6 @@ static void shapkaPamyati(const Polochka polki[])
          << cvet(Osnovnoi);
 }
 
-static long long nomerZapisi(long long skolko)
-{
-    while (true)
-    {
-        string s = vopros("Номер записи (B — отмена): ");
-        size_t pos = 0;
-        long long nom = 0;
-        if (dlinnoePole(s, pos, nom) && konecStroki(s, pos))
-        {
-            if (nom >= 1 && nom <= skolko)
-                return nom;
-        }
-        cout << "Введите целое число от 1 до " << skolko << ".\n";
-    }
-}
-
 static void ekranPamyati(Polochka polki[])
 {
     shapkaPamyati(polki);
@@ -663,7 +647,7 @@ static void ekranPamyati(Polochka polki[])
         string s = vopros("Команда (B — назад): ", false, panel);
         if (s == "N" || s == "n")
         {
-            if (1LL * stranica * ZAPISEI_NA_STRANICE < m.skolko)
+            if (stranica * ZAPISEI_NA_STRANICE < m.skolko)
                 stranica++;
         }
         else if (s == "P" || s == "p")
@@ -677,9 +661,8 @@ static void ekranPamyati(Polochka polki[])
                 continue;
             try
             {
-                long long nom = nomerZapisi(m.skolko);
-                // по десять записей на странице, страниц не больше миллиарда
-                stranica = static_cast<int>((nom - 1) / ZAPISEI_NA_STRANICE + 1);
+                int nom = celoe("Номер записи (B — отмена): ", 1, m.skolko);
+                stranica = (nom - 1) / ZAPISEI_NA_STRANICE + 1;
             }
             catch (Komanda komanda)
             {

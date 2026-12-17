@@ -147,35 +147,23 @@ bool konecStroki(const string& tekst, size_t poziciya)
     return tekst.find_first_not_of(" \t\r\v\f\n", poziciya) == string::npos;
 }
 
-bool dlinnoePole(const string& tekst, size_t& poziciya, long long& x)
+bool celoePole(const string& tekst, size_t& poziciya, int& x)
 {
     const char* nachalo = tekst.c_str() + poziciya;
     char* konec = nullptr;
     errno = 0;
-    long long chislo = strtoll(nachalo, &konec, 10);
+    long chislo = strtol(nachalo, &konec, 10);
     if (konec == nachalo || errno == ERANGE)
+        return false;
+    if (chislo < INT_MIN || chislo > INT_MAX)
         return false;
 
     // проверяем символ сразу за числом
     size_t dalshe = konec - tekst.c_str();
     if (!granicaPolya(tekst, dalshe))
         return false;
-    x = chislo;
-    poziciya = dalshe;
-    return true;
-}
-
-bool celoePole(const string& tekst, size_t& poziciya, int& x)
-{
-    size_t pos = poziciya;
-    long long chislo = 0;
-    if (!dlinnoePole(tekst, pos, chislo))
-        return false;
-    if (chislo < INT_MIN || chislo > INT_MAX)
-        return false;
-
     x = static_cast<int>(chislo);
-    poziciya = pos;
+    poziciya = dalshe;
     return true;
 }
 
