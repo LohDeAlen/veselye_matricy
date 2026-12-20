@@ -10,16 +10,16 @@
 using namespace std;
 
 // двоичный поиск первой записи с нужной координатой или после неё
-static int pervayaZapis(const Matrichka& m, int stroka, int stolbec)
+static long long pervayaZapis(const Matrichka& m, int stroka, int stolbec)
 {
     Zapisulka koordinaty = {stroka, stolbec, 0};
-    int levo = 0;
-    int pravo = m.skolko;
+    long long levo = 0;
+    long long pravo = m.skolko;
 
     // сначала весь массив от 0 до skolko без правой границы. стоп когда границы сошлись
     while (levo < pravo)
     {
-        int seredina = levo + (pravo - levo) / 2;
+        long long seredina = levo + (pravo - levo) / 2;
         // ranshe из matrichka.h. если середина раньше цели то слева точно ничего нужного
         if (ranshe(m.zapisulki[seredina], koordinaty))
             levo = seredina + 1;
@@ -81,7 +81,7 @@ static void vyvestiOkno(const Matrichka& m, const Okoshko& okno)
     {
         int str = i0 + i;
         // pervayaZapis выше в этом файле сразу к левому краю окна
-        int pos = pervayaZapis(m, str, j0);
+        long long pos = pervayaZapis(m, str, j0);
 
         // от найденного места до конца массива. раньше стоп при смене строки или за j1
         while (pos < m.skolko)
@@ -270,20 +270,20 @@ void adresaIYavki(Matrichka& m, int stranica)
     }
 
     // даже одна запись на хвосте это ещё одна страница
-    int stranicy = (m.skolko - 1) / ZAPISEI_NA_STRANICE + 1;
+    long long stranicy = (m.skolko - 1) / ZAPISEI_NA_STRANICE + 1;
     if (stranica < 1 || stranica > stranicy)
         return;
 
-    int nach = (stranica - 1) * ZAPISEI_NA_STRANICE;
-    int kon = nach + ZAPISEI_NA_STRANICE;
+    long long nach = (stranica - 1LL) * ZAPISEI_NA_STRANICE;
+    long long kon = nach + ZAPISEI_NA_STRANICE;
     if (kon > m.skolko)
         kon = m.skolko;
 
     cout << cvet(Zagolovok)
-         << "       №                Адрес   Смещение       i       j   Значение\n";
+         << "          №                Адрес     Смещение       i       j   Значение\n";
 
     // от nach до kon не включая kon. максимум десять записей и стоп у конца массива
-    for (int i = nach; i < kon; i++)
+    for (long long i = nach; i < kon; i++)
     {
         AdresZapisulki z = {};
         z.nomer = i;
@@ -297,10 +297,9 @@ void adresaIYavki(Matrichka& m, int stranica)
         char buf[32] = {};
         to_chars_result t = to_chars(buf, buf + sizeof(buf), z.znachenie);
         string chislo(buf, t.ptr);
-        // номер на экране с единицы хотя индекс с нуля
-        cout << cvet(Osnovnoi) << setw(8) << z.nomer + 1
+        cout << cvet(Osnovnoi) << setw(11) << z.nomer + 1
              << cvet(Biruzovyi) << setw(21) << z.adres
-             << cvet(Osnovnoi) << setw(11) << z.smeshchenie
+             << cvet(Osnovnoi) << setw(13) << z.smeshchenie
              << setw(8) << z.stroka << setw(8) << z.stolbec
              << cvet(Belyi) << "   " << chislo << '\n';
     }

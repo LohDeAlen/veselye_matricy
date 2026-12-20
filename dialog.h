@@ -17,6 +17,7 @@ bool podtverdit(const std::string& tekst);
 bool chislo(const std::string& tekst, double& x);
 
 // тоже из dialog.cpp. после удачного чтения позиция сразу за числом
+bool dlinnoePole(const std::string& tekst, std::size_t& poziciya, long long& x);
 bool celoePole(const std::string& tekst, std::size_t& poziciya, int& x);
 bool drobnoePole(const std::string& tekst, std::size_t& poziciya, float& x);
 bool razdelitel(const std::string& tekst, std::size_t poziciya);

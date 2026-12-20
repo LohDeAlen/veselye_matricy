@@ -5,8 +5,8 @@
 
 // предел для каждой стороны отдельно
 const int MAX_RAZMER = 100000;
-// предел на матрицу в этой версии проекта
-const int MAX_ZAPISEI = 10000000;
+// предел для исходной матрицы при заполнении 10 %
+const int MAX_ZAPISEI = static_cast<int>(1LL * MAX_RAZMER * MAX_RAZMER / 10);
 // если модуль строго меньше eps то это ноль
 const float EPS = 0.000001f;
 
@@ -68,8 +68,8 @@ struct Matrichka
 {
     int strok;
     int stolbcov;
-    int skolko;     // занято записей
-    int vmestimost; // выделено мест
+    long long skolko;     // занято записей
+    long long vmestimost; // выделено мест
     // у обратной в массиве исходные числа. отличить её можно по vid
     Vid vid;
     Zapisulka* zapisulki;
@@ -119,7 +119,7 @@ struct Adresnik
 // одна строчка на экране памяти. смещение от начала массива в байтах
 struct AdresZapisulki
 {
-    int nomer;
+    long long nomer;
     void* adres;
     long long smeshchenie;
     int stroka;
@@ -135,6 +135,10 @@ struct Verdikt
     std::string soobshchenie;
 };
 
+// из matrichka.cpp. минус один если система не сообщила доступный объём
+long long dostupnoZapisei(long long vremenno);
+void proveritPamyat(long long bait);
+Zapisulka* vydelitZapisi(long long kol, long long vremenno = 0);
 
 // из matrichka.cpp — лимит входа, очистка и передача массива другому слоту
 int limitZapisei(int strok, int stolbcov);
@@ -144,6 +148,7 @@ void pereezzhaem(Matrichka& otkuda, Matrichka& kuda);
 // из postroenie.cpp — ф1 с клавиатуры, ф2 из файла и ф3 случайно
 Verdikt nabivaemRuchkami(Matrichka& m);
 Verdikt tyanemIzFaila(const std::string& put, Matrichka& m);
+long long pamyatGeneracii(int n, int p);
 Verdikt skolkoGenerirovat(const Receptik& recept, int& skolko);
 Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m);
 

@@ -414,6 +414,16 @@ static Verdikt sprositGeneraciyu(Matrichka& m)
     Receptik r = {};
     r.strok = celoe("Число строк: ", 1, MAX_RAZMER);
     r.stolbcov = celoe("Число столбцов: ", 1, MAX_RAZMER);
+    long long est = dostupnoZapisei(pamyatGeneracii(r.strok, r.stolbcov));
+    int limit = limitZapisei(r.strok, r.stolbcov);
+    // память из matrichka.cpp уже за вычетом двух массивов генератора из postroenie.cpp
+    if (est >= 0 && est < limit)
+    {
+        long long vsego = 1LL * r.strok * r.stolbcov;
+        long long dolya = est * 100000000LL / vsego;
+        cout << "По памяти сейчас до " << est << " записей. Ориентир для ввода "
+             << dolya / 1000000 << "." << to_string(1000000 + dolya % 1000000).substr(1) << " %.\n";
+    }
     int skolko = 0;
     // до допустимого процента и числа записей после округления или до отмены
     while (true)
@@ -681,6 +691,24 @@ static void shapkaPamyati(const Polochka polki[])
          << cvet(Osnovnoi);
 }
 
+// у результата ф4 номер записи может не влезть в int
+static long long nomerZapisi(long long skolko)
+{
+    // до номера из диапазона от единицы до skolko или отмены через dialog.cpp
+    while (true)
+    {
+        string s = vopros("Номер записи (B — отмена): ");
+        size_t pos = 0;
+        long long nom = 0;
+        if (dlinnoePole(s, pos, nom) && konecStroki(s, pos))
+        {
+            if (nom >= 1 && nom <= skolko)
+                return nom;
+        }
+        cout << "Введите целое число от 1 до " << skolko << ".\n";
+    }
+}
+
 
 // тут номера страниц ф7. адреса самих записей в prosmotr.cpp
 static void ekranPamyati(Polochka polki[])
@@ -715,7 +743,7 @@ static void ekranPamyati(Polochka polki[])
         string s = vopros("Команда (B — назад): ", false, panel);
         if (s == "N" || s == "n")
         {
-            if (stranica * ZAPISEI_NA_STRANICE < m.skolko)
+            if (1LL * stranica * ZAPISEI_NA_STRANICE < m.skolko)
                 stranica++;
         }
         else if (s == "P" || s == "p")
@@ -729,9 +757,9 @@ static void ekranPamyati(Polochka polki[])
                 continue;
             try
             {
-                int nom = celoe("Номер записи (B — отмена): ", 1, m.skolko);
-                // у записи 10 ещё первая страница а у 11 уже вторая. отсюда минус один
-                stranica = (nom - 1) / ZAPISEI_NA_STRANICE + 1;
+                long long nom = nomerZapisi(m.skolko);
+                // по десять записей на странице, страниц не больше миллиарда
+                stranica = static_cast<int>((nom - 1) / ZAPISEI_NA_STRANICE + 1);
             }
             catch (Komanda komanda)
             {

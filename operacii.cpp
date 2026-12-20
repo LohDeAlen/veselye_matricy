@@ -32,9 +32,9 @@ Verdikt proveritOperandy(const Matrichka& x, const Matrichka& y, Fokus fokus)
 }
 
 // начало строки i это nach[i]. конец прямо перед nach[i + 1]
-static void nachalaStrok(const Matrichka& y, int* nach)
+static void nachalaStrok(const Matrichka& y, long long* nach)
 {
-    int pos = 0;
+    long long pos = 0;
     // от первой строки y до последней даже если в некоторых нет записей
     for (int i = 1; i <= y.strok; i++)
     {
@@ -54,13 +54,13 @@ long long skolkoUmnozhenii(const Matrichka& x, const Matrichka& y)
     if (x.stolbcov != y.strok || x.skolko == 0 || y.skolko == 0)
         return 0;
 
-    int* nach = new int[y.strok + 2];
+    long long* nach = new long long[y.strok + 2];
     // nachalaStrok из этого же файла даёт границы без повторного поиска
     nachalaStrok(y, nach);
 
     long long kol = 0;
     // от первой записи x до последней. вклад каждой это длина строки k в y
-    for (int i = 0; i < x.skolko; i++)
+    for (long long i = 0; i < x.skolko; i++)
     {
         int k = x.zapisulki[i].stolbec;
         kol += nach[k + 1] - nach[k];
@@ -86,32 +86,16 @@ static void dopisat(Matrichka& m, int i, int j, double x)
     // маленькие слагаемые вместе могут дать нормальное число. порог только для итога
     if (fabs(a) < EPS)
         return;
-    if (m.skolko >= MAX_ZAPISEI)
+    // первый проход без массива. важны только ненулевые итоги
+    if (m.zapisulki == nullptr)
+    {
+        m.skolko++;
+        return;
+    }
+    if (m.skolko >= m.vmestimost)
         throw NeVlezaet;
 
-    // если свободных мест нет то новый массив вдвое больше в пределах лимита
-    if (m.skolko == m.vmestimost)
-    {
-        int razm = 2 * m.vmestimost;
-        if (razm == 0)
-            razm = 1;
-        if (razm > MAX_ZAPISEI)
-            razm = MAX_ZAPISEI;
-
-        Zapisulka* temp = new Zapisulka[razm];
-
-        // от нулевой записи до последней занятой. свободный хвост не нужен
-        for (int k = 0; k < m.skolko; k++)
-        {
-            temp[k] = m.zapisulki[k];
-        }
-
-        delete[] m.zapisulki;
-        m.zapisulki = temp;
-        m.vmestimost = razm;
-    }
-
-    int pos = m.skolko;
+    long long pos = m.skolko;
     m.zapisulki[pos].stroka = i;
     m.zapisulki[pos].stolbec = j;
     m.zapisulki[pos].znachenie = a;
@@ -123,8 +107,8 @@ static void dopisat(Matrichka& m, int i, int j, double x)
 static void slozhitIliVychest(const Matrichka& x, const Matrichka& y, Fokus fokus,
                              Matrichka& m, chrono::steady_clock::time_point start)
 {
-    int i = 0, j = 0;
-    int shag = 0;
+    long long i = 0, j = 0;
+    long long shag = 0;
     int znak = 1;
     if (fokus == Minus)
         znak = -1;
@@ -168,21 +152,21 @@ static void slozhitIliVychest(const Matrichka& x, const Matrichka& y, Fokus foku
 static void umnozhitStroki(const Matrichka& x, const Matrichka& y, Matrichka& m,
                            chrono::steady_clock::time_point start)
 {
-    int* nach = nullptr;
+    long long* nach = nullptr;
     int* stolbcy = nullptr;
     int* metka = nullptr;
     double* sum = nullptr;
 
     try
     {
-        nach = new int[y.strok + 2];
+        nach = new long long[y.strok + 2];
         // границы из местной nachalaStrok. остальные три массива на одну строку ответа
         nachalaStrok(y, nach);
         stolbcy = new int[y.stolbcov];
         metka = new int[y.stolbcov + 1]();
         sum = new double[y.stolbcov + 1]();
 
-        int pos = 0;
+        long long pos = 0;
         // от pos равного нулю до конца записей x. один круг на непустую строку
         while (pos < x.skolko)
         {
@@ -197,7 +181,7 @@ static void umnozhitStroki(const Matrichka& x, const Matrichka& y, Matrichka& m,
                 double a = x.zapisulki[pos].znachenie;
 
                 // от начала строки k в y до начала следующей без правой границы
-                for (int t = nach[k]; t < nach[k + 1]; t++)
+                for (long long t = nach[k]; t < nach[k + 1]; t++)
                 {
                     if (t % 4096 == 0)
                         proveritVremya(start);
@@ -261,14 +245,60 @@ Verdikt kolduemArifmetiku(const Matrichka& x, const Matrichka& y, Fokus fokus, M
     try
     {
         chrono::steady_clock::time_point start = chrono::steady_clock::now();
+        long long granica = x.skolko + y.skolko;
+        long long vremenno = 0;
         if (fokus == Umnozhit)
         {
-            // если хотя бы один массив пуст то и в произведении одни нули
-            if (x.skolko > 0 && y.skolko > 0)
-                umnozhitStroki(x, y, temp, start);
+            granica = skolkoUmnozhenii(x, y);
+            // границы строк плюс столбцы метки и суммы из umnozhitStroki
+            vremenno = (y.strok + 2LL) * sizeof(long long);
+            vremenno += (2LL * y.stolbcov + 1) * sizeof(int);
+            vremenno += (y.stolbcov + 1LL) * sizeof(double);
+            if (granica > 0)
+                proveritPamyat(vremenno);
         }
-        else
-            slozhitIliVychest(x, y, fokus, temp, start);
+
+        long long vsego = 1LL * temp.strok * temp.stolbcov;
+        if (granica > vsego)
+            granica = vsego;
+
+        // маленький результат обычно помещается сразу. если тесно тоже нужен точный подсчёт
+        if (granica <= 1000000)
+        {
+            try
+            {
+                temp.zapisulki = vydelitZapisi(granica, vremenno);
+                temp.vmestimost = granica;
+            }
+            catch (const bad_alloc&)
+            {
+                // например у x минус x вообще ни одной записи
+                temp.vmestimost = 0;
+            }
+        }
+
+        // до двух проходов при ненулевой оценке. второй только если первый дал число без массива
+        for (int prohod = 1; prohod <= 2 && granica > 0; prohod++)
+        {
+            if (fokus == Umnozhit)
+                umnozhitStroki(x, y, temp, start);
+            else
+                slozhitIliVychest(x, y, fokus, temp, start);
+
+            proveritVremya(start);
+            if (temp.zapisulki != nullptr || temp.skolko == 0)
+                break;
+
+            temp.vmestimost = temp.skolko;
+            temp.zapisulki = vydelitZapisi(temp.skolko, vremenno);
+            temp.skolko = 0;
+        }
+        if (temp.skolko == 0)
+        {
+            delete[] temp.zapisulki;
+            temp.zapisulki = nullptr;
+            temp.vmestimost = 0;
+        }
 
         proveritVremya(start);
     }
@@ -279,7 +309,7 @@ Verdikt kolduemArifmetiku(const Matrichka& x, const Matrichka& y, Fokus fokus, M
         if (kod == Perepolnenie)
             return {kod, 0, "Значение результата выходит за диапазон float."};
         if (kod == NeVlezaet)
-            return {kod, 0, "В результате больше 10 000 000 ненулевых элементов."};
+            return {kod, 0, "Число записей превышает размер результата."};
         return {kod, 0, "Превышен лимит 5 минут."};
     }
     catch (const bad_alloc&)
