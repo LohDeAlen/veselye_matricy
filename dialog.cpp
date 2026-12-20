@@ -1,9 +1,9 @@
 #include "dialog.h"  // наши вопросы и две команды для выхода из диалога
 #include "konsol.h"  // панель с подсказками под вопросом
 #include <iostream>  // cin для ответа с клавиатуры и cout для текста вопроса
-#include <cstdlib>  // strtoll для целого числа и strtof со strtod для дробных
-#include <cerrno>  // по errno и ERANGE видно что число не влезло в long long
-#include <climits>  // границы int перед переходом от long long к int
+#include <cstdlib>  // strtol для целого числа и strtof со strtod для дробных
+#include <cerrno>  // по errno и ERANGE видно что число не влезло в long
+#include <climits>  // границы int перед переходом от long к int
 #include <cmath>  // isfinite отсеивает бесконечность и nan
 
 using namespace std;
@@ -170,36 +170,26 @@ bool konecStroki(const string& tekst, size_t poziciya)
     return tekst.find_first_not_of(" \t\r\v\f\n", poziciya) == string::npos;
 }
 
-// длинные номера для заголовка файла и поиска записи в ф7
-bool dlinnoePole(const string& tekst, size_t& poziciya, long long& x)
+
+// одно целое с текущей позиции. при ошибке позиция останется прежней
+bool celoePole(const string& tekst, size_t& poziciya, int& x)
 {
     const char* nachalo = tekst.c_str() + poziciya;
     char* konec = nullptr;
     errno = 0;
-    long long chislo = strtoll(nachalo, &konec, 10);
+    // десятка здесь основание системы счисления даже для 007
+    long chislo = strtol(nachalo, &konec, 10);
     if (konec == nachalo || errno == ERANGE)
+        return false;
+    if (chislo < INT_MIN || chislo > INT_MAX)
         return false;
 
     // после 12 в «12кг» указатель как раз на к. такое число не годится
     size_t dalshe = konec - tekst.c_str();
     if (!granicaPolya(tekst, dalshe))
         return false;
-    x = chislo;
-    poziciya = dalshe;
-    return true;
-}
-
-// у координат и пунктов меню диапазон обычного int
-bool celoePole(const string& tekst, size_t& poziciya, int& x)
-{
-    size_t pos = poziciya;
-    long long chislo = 0;
-    if (!dlinnoePole(tekst, pos, chislo))
-        return false;
-    if (chislo < INT_MIN || chislo > INT_MAX)
-        return false;
     x = static_cast<int>(chislo);
-    poziciya = pos;
+    poziciya = dalshe;
     return true;
 }
 

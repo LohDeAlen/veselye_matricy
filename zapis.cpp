@@ -35,7 +35,7 @@ static long long zapisatStroki(const Matrichka& m, ofstream& f)
     if (m.vid == Obychnaya)
     {
         // от нулевой записи до последней занятой. после каждых 4096 ещё проверка времени
-        for (long long i = 0; i < m.skolko; i++)
+        for (int i = 0; i < m.skolko; i++)
         {
             if (i % 4096 == 0 && chrono::steady_clock::now() - start >= chrono::minutes(5))
                 throw Zasidelis;
@@ -124,7 +124,7 @@ Verdikt pryachemVFail(const Matrichka& m, const string& put)
         s += "Записей: " + to_string(kol) + ", байт: " + to_string(razm) + ".";
         // у ф2 из postroenie.cpp свои ограничения даже если на диск всё влезло
         if (kol > MAX_ZAPISEI)
-            s += "\nФ2 не загрузит этот файл — больше 1 000 000 000 записей.";
+            s += "\nФ2 не загрузит этот файл — больше 150 000 000 записей.";
         else if (10 * kol > 1LL * m.strok * m.stolbcov)
             s += "\nФ2 не загрузит этот файл — плотность больше 10 %.";
         else

@@ -100,21 +100,14 @@ void razlozhitLU(const Matrichka& m, Razlozhenie& lu)
 
     // нулевой номер свободен. настоящие строки и столбцы с единицы
     lu.stolbcy.clear();
-    // описания столбцов, четыре массива индексов и рабочий столбец
-    long long osnova = (n + 1LL) * (sizeof(StolbecLU) + 4 * sizeof(int) + sizeof(double));
-    // запас под очередь с узлами дерева и временные данные одной строки
-    long long zapas = (n + 1LL) * (64 + 2 * sizeof(ElementLU) + 2 * sizeof(Zapisulka));
-    proveritPamyat(osnova + zapas);
     lu.stolbcy.resize(n + 1);
     lu.nomer.assign(n + 1, 0);
     lu.porjadok.resize(n + 1);
     lu.rab.assign(n + 1, 0);
     lu.metka.assign(n + 1, 0);
-    lu.ostalos.reserve(n);
     vector<int>& ostalos = lu.ostalos;
     set<int> ochered;
-    long long pos = 0;
-    size_t novyh = 0;
+    int pos = 0;
 
     // с первого столбца до n включительно. на каждом шаге одна новая ведущая строка
     for (int i = 1; i <= n; i++)
@@ -176,15 +169,6 @@ void razlozhitLU(const Matrichka& m, Razlozhenie& lu)
             if (j != gl && lu.rab[j] != 0)
                 stolbec.niz.push_back({j, lu.rab[j] / d});
             lu.rab[j] = 0;
-        }
-
-        // при разложении могут появиться новые ненулевые элементы
-        novyh += stolbec.verh.capacity() + stolbec.niz.capacity();
-        if (novyh >= 262144 && i < n)
-        {
-            // объём факторов заранее неизвестен. место под следующий кусок и рабочую строку
-            proveritPamyat(zapas + 262144LL * sizeof(ElementLU));
-            novyh = 0;
         }
     }
     proveritVremya(lu);
@@ -252,20 +236,17 @@ Verdikt vyvorachivaemNaiznanku(const Matrichka& x, Matrichka& r)
 
     try
     {
-        // к моменту копирования память под l и u уже освобождена
-        {
-            Razlozhenie lu;
-            // razlozhitLU отсюда же. если разложение не вышло то старый r цел
-            razlozhitLU(x, lu);
-        }
+        Razlozhenie lu;
+        // razlozhitLU отсюда же. если разложение не вышло то старый r цел
+        razlozhitLU(x, lu);
 
         Matrichka temp = x;
         temp.vid = Obratnaya;
         temp.vmestimost = x.skolko;
-        temp.zapisulki = vydelitZapisi(x.skolko);
+        temp.zapisulki = new Zapisulka[x.skolko];
 
         // от нулевой до последней занятой записи x. запас пустых мест в копии ни к чему
-        for (long long i = 0; i < x.skolko; i++)
+        for (int i = 0; i < x.skolko; i++)
         {
             temp.zapisulki[i] = x.zapisulki[i];
         }
@@ -302,7 +283,7 @@ Verdikt proverkaNaVshivost(const Matrichka& x, const Matrichka& obratnaya,
             vyborka = n;
         vector<double> sum(n + 1, 0);
         vector<Zapisulka> stroka;
-        long long pos = 0;
+        int pos = 0;
         double max = 0;
 
         // от нуля до размера выборки без правой границы. одна строка это первая
