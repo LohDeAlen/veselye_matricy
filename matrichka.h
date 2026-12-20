@@ -6,7 +6,7 @@
 // предел для каждой стороны отдельно
 const int MAX_RAZMER = 100000;
 // предел на матрицу в этой версии проекта
-const int MAX_ZAPISEI = 150000000;
+const int MAX_ZAPISEI = 200000000;
 // если модуль строго меньше eps то это ноль
 const float EPS = 0.000001f;
 

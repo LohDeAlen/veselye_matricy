@@ -279,7 +279,7 @@ Verdikt kolduemArifmetiku(const Matrichka& x, const Matrichka& y, Fokus fokus, M
         if (kod == Perepolnenie)
             return {kod, 0, "Значение результата выходит за диапазон float."};
         if (kod == NeVlezaet)
-            return {kod, 0, "В результате больше 150 000 000 ненулевых элементов."};
+            return {kod, 0, "В результате больше 200 000 000 ненулевых элементов."};
         return {kod, 0, "Превышен лимит 5 минут."};
     }
     catch (const bad_alloc&)

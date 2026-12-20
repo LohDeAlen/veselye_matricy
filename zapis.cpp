@@ -124,7 +124,7 @@ Verdikt pryachemVFail(const Matrichka& m, const string& put)
         s += "Записей: " + to_string(kol) + ", байт: " + to_string(razm) + ".";
         // у ф2 из postroenie.cpp свои ограничения даже если на диск всё влезло
         if (kol > MAX_ZAPISEI)
-            s += "\nФ2 не загрузит этот файл — больше 150 000 000 записей.";
+            s += "\nФ2 не загрузит этот файл — больше 200 000 000 записей.";
         else if (10 * kol > 1LL * m.strok * m.stolbcov)
             s += "\nФ2 не загрузит этот файл — плотность больше 10 %.";
         else

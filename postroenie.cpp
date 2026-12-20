@@ -233,7 +233,7 @@ Verdikt tyanemIzFaila(const string& put, Matrichka& m)
                 if (!verno || k < 0)
                     return {FailKrivoi, nomer, "Ошибка заголовка n m k."};
                 if (k > MAX_ZAPISEI)
-                    return {NeVlezaet, nomer, "Превышен предел 150 000 000 записей."};
+                    return {NeVlezaet, nomer, "Превышен предел 200 000 000 записей."};
                 // десятая часть без дробей. 10 * k не должно быть больше числа ячеек
                 long long vsego = 1LL * n * p;
                 if (10LL * k > vsego)
