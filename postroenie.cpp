@@ -2,7 +2,7 @@
 #include "dialog.h"  // вопросы с клавиатуры и разбор полей файла
 #include <algorithm>  // sort для порядка по строке и столбцу
 #include <chrono>  // steady_clock для отсчёта пяти минут без привязки к часам на стене
-#include <cmath>  // fabs для модуля, isfinite для проверки числа и llround для округления
+#include <cmath>  // log1p для смещения, fabs для модуля, isfinite и llround для проверки и округления
 #include <cstdlib>  // rand для случайных чисел и srand для старта генератора
 #include <ctime>  // время в секундах для srand
 #include <filesystem>  // путь к файлу из текста в utf-8 в том числе с русскими буквами
@@ -10,7 +10,6 @@
 #include <iostream>  // cout для подсказок и ошибок ввода
 #include <limits>  // верхняя граница float перед записью значения
 #include <new>  // bad_alloc на случай нехватки памяти
-#include <unordered_set>  // занятые ячейки ф3 для быстрой проверки повторов
 #include <vector>  // строки файла вместе с их номерами до сортировки
 
 using namespace std;
@@ -383,6 +382,60 @@ static long long sluchainayaPoziciya(long long vsego)
     return nomer % vsego;
 }
 
+// случайная дробь между нулём и единицей. в windows у rand всего 15 бит
+static double sluchainayaDolya()
+{
+    const double osnova = RAND_MAX + 1.0;
+    double chislo = rand();
+    double granica = osnova;
+    // от одной цифры rand пока не хватит точности даже для 10 миллиардов ячеек
+    while (granica < 4503599627370496.0)  // 2 в степени 52
+    {
+        chislo = chislo * osnova + rand();
+        granica *= osnova;
+    }
+    return chislo / granica;
+}
+
+// сколько нулей до следующей записи. у каждой ячейки шанс равен nuzhno / ostalos
+static long long propusk(long long ostalos, int nuzhno)
+{
+    if (nuzhno == 1)
+        return sluchainayaPoziciya(ostalos);
+
+    long long nuli = 0;
+    // пока есть лишние места и ещё нет подходящей позиции. если мест впритык то пропуск ноль
+    while (ostalos > nuzhno)
+    {
+        // на коротком участке шанс растёт совсем немного. в конце он самый большой
+        long long poslednee = (ostalos - nuzhno) / 8;
+        long long minimum = ostalos - poslednee;
+        double shans = static_cast<double>(nuzhno) / minimum;
+
+        // при постоянном шансе p вероятность пропустить t мест равна (1 - p) в степени t
+        // log1p из cmath даёт длину прыжка без обхода всех этих нулей
+        double u = sluchainayaDolya();
+        long long t = static_cast<long long>(log1p(-u) / log1p(-shans));
+        if (t > poslednee)
+        {
+            // весь участок пуст. за его границей уже другой шанс
+            nuli += poslednee + 1;
+            ostalos -= poslednee + 1;
+            continue;
+        }
+
+        nuli += t;
+        ostalos -= t;
+        // поправка для текущего места. (nuzhno / minimum) * (minimum / ostalos)
+        // даёт ровно nuzhno / ostalos. при отказе ещё один ноль
+        if (sluchainayaPoziciya(ostalos) < minimum)
+            break;
+        nuli++;
+        ostalos--;
+    }
+    return nuli;
+}
+
 // значение для ф3 из двух кусков диапазона без почти нулевой середины
 static float sluchainoeZnachenie(float minimum, float maksimum)
 {
@@ -475,21 +528,16 @@ Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
         }
 
         zapisi = new Zapisulka[k];
-        unordered_set<long long> zanyato;
-        zanyato.reserve(k);
-        int i = 0;
-
-        // от нуля до k разных мест. повтор не меняет i а по лимиту времени выход через throw
-        while (i < k)
+        long long pos = -1;
+        // от первой записи до k-й. каждый шаг хотя бы на одну ячейку вперёд
+        for (int i = 0; i < k; i++)
         {
             if (i % 4096 == 0)
                 proveritVremya(start);
-            // sluchainayaPoziciya отсюда же даёт номер от нуля до vsego - 1
-            long long pos = sluchainayaPoziciya(vsego);
-            // у insert второе поле ответа ложное если место уже занято
-            bool novaya = zanyato.insert(pos).second;
-            if (!novaya)
-                continue;
+
+            // после предыдущей записи сначала нули из propusk выше потом само число
+            long long ostalos = vsego - pos - 1;
+            pos += 1 + propusk(ostalos, k - i);
 
             // при пяти столбцах номер 7 это вторая строка и третий столбец
             int str = static_cast<int>(pos / p) + 1;
@@ -499,13 +547,10 @@ Verdikt kidaemKubiki(const Receptik& recept, Matrichka& m)
 
             // значение из местной sluchainoeZnachenie уже вне промежутка около нуля
             zapisi[i].znachenie = sluchainoeZnachenie(recept.minimum, recept.maksimum);
-            i++;
         }
-        // порядок для дальнейшего поиска. sort из algorithm и ranshe из matrichka.h
-        if (i > 1)
-            sort(zapisi, zapisi + i, ranshe);
+        // координаты уже по порядку. сортировке сегодня выходной
         proveritVremya(start);
-        return zavershit(m, n, p, i, i, zapisi);
+        return zavershit(m, n, p, k, k, zapisi);
     }
     catch (Nastroenie oshibka)
     {
