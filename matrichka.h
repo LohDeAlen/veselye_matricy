@@ -127,6 +127,18 @@ struct AdresZapisulki
     float znachenie;
 };
 
+// д9. одна строка таблицы ф9 без копии самой матрицы
+struct Spravochka
+{
+    char imya;
+    bool pustaya;
+    int strok;
+    int stolbcov;
+    int skolko;
+    double plotnost;
+    long long bait;
+};
+
 // помимо кода тут текст для меню и номер строки если ошибка в файле
 struct Verdikt
 {
@@ -140,6 +152,12 @@ struct Verdikt
 int limitZapisei(int strok, int stolbcov);
 void otpuskaemNaVolyu(Matrichka& m);
 void pereezzhaem(Matrichka& otkuda, Matrichka& kuda);
+
+// тоже из matrichka.cpp — память и работа со слотами ф9–ф11
+long long skolkoVesit(const Matrichka& m);
+Spravochka chtoNaPolochkah(const Polochka& polka);
+Verdikt kseroksim(const Polochka& otkuda, Polochka& kuda);
+void vynosimMusor(Polochka& polka);
 
 // из postroenie.cpp — ф1 с клавиатуры, ф2 из файла и ф3 случайно
 Verdikt nabivaemRuchkami(Matrichka& m);

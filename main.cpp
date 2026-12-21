@@ -1,10 +1,10 @@
-#include "matrichka.h"  // слоты, данные и объявления ф1–ф8. у каждой группы там свой файл
+#include "matrichka.h"  // слоты, данные и объявления ф1–ф11. у каждой группы там свой файл
 #include "dialog.h"  // вопросы vopros и celoe, подтверждение и команды из dialog.cpp
 #include "lu.h"  // разложение для просмотра обратной по страницам
 #include "konsol.h"  // цвета, ширина экрана и панели из konsol.cpp
 #include <chrono>  // время работы ф4 и ф5 в секундах
 #include <cmath>  // nextafterf для соседнего значения float при выборе границ ф3
-#include <cstdio>  // snprintf для короткой записи процента в буфер
+#include <cstdio>  // snprintf для плотности и объёма памяти
 #include <iostream>  // cout для меню и flush чтобы сразу было видно начало долгой операции
 #include <limits>  // наибольшее значение float для границ генератора
 #include <new>  // bad_alloc на случай нехватки памяти
@@ -282,6 +282,27 @@ static void pokazatShapkuProsmotra(const Polochka polki[])
     cout << cvet(Zagolovok) << "  ВЫВОД МАТРИЦЫ НА ЭКРАН (Ф6)\n\n" << cvet(Osnovnoi);
 }
 
+// десятичная запятая на экране без смены формата чисел в файлах
+static string sZapyatoi(string tekst)
+{
+    size_t tochka = tekst.find('.');
+    if (tochka != string::npos)
+        tekst[tochka] = ',';
+    return tekst;
+}
+
+// общий формат плотности в ф6 и ф9
+static string procentStrokoi(double plotnost)
+{
+    // у совсем маленькой плотности два знака после точки дали бы на экране 0,00
+    char proc[32] = {};
+    if (plotnost == 0 || plotnost >= 0.01)
+        snprintf(proc, sizeof(proc), "%.2f", plotnost);
+    else
+        snprintf(proc, sizeof(proc), "%.3g", plotnost);
+    return sZapyatoi(proc);
+}
+
 // экран ф6. тут выбор слота и команды а вывод самих чисел в prosmotr.cpp
 static void ekranProsmotra(const Polochka polki[])
 {
@@ -304,16 +325,7 @@ static void ekranProsmotra(const Polochka polki[])
     long long vsego = 1LL * m.strok * m.stolbcov;
     double plotnost = 100.0 * m.skolko / vsego;
 
-    // у совсем маленькой плотности два знака после точки дали бы на экране 0,00
-    char proc[32] = {};
-    if (plotnost == 0 || plotnost >= 0.01)
-        snprintf(proc, sizeof(proc), "%.2f", plotnost);
-    else
-        snprintf(proc, sizeof(proc), "%.3g", plotnost);
-    string procent = proc;
-    size_t tochka = procent.find('.');
-    if (tochka != string::npos)
-        procent[tochka] = ',';
+    string procent = procentStrokoi(plotnost);
 
     // одно разложение на весь просмотр. иначе при каждом листании всё с нуля
     Razlozhenie lu;
@@ -869,6 +881,165 @@ static void ekranZapisi(const Polochka polki[])
 }
 
 
+// память в тех же единицах что на макете. для маленьких матриц удобнее байты
+static string obemPamyati(long long bait)
+{
+    if (bait < 1024)
+        return to_string(bait) + " Б";
+
+    const char* edinicy[] = {"КБ", "МБ", "ГБ"};
+    double obem = bait / 1024.0;
+    int i = 0;
+    // от килобайтов до первой подходящей единицы или до гигабайтов
+    while (obem >= 1024 && i < 2)
+    {
+        obem /= 1024;
+        i++;
+    }
+    char buf[32] = {};
+    snprintf(buf, sizeof(buf), "%.1f", obem);
+    return sZapyatoi(buf) + " " + edinicy[i];
+}
+
+// ширина в символах из konsol.cpp. у русских букв и знака умножения больше одного байта
+static void pole(const string& tekst, int shirina)
+{
+    int probely = shirina - dlinaTeksta(tekst);
+    if (probely > 0)
+        cout << string(probely, ' ');
+    cout << tekst;
+}
+
+// общий верх служебных экранов и тот же заголовок со слотами что у ф4–ф8
+static void shapkaSlotov(const Polochka polki[], const string& razdel, const string& nazvanie)
+{
+    ochistitEkran();
+    zagolovokEkrana(razdel, polki);
+    cout << cvet(Zagolovok) << "  " << nazvanie << "\n\n" << cvet(Osnovnoi);
+}
+
+// ф9. сведения из matrichka.cpp по тому что сейчас в памяти без запуска lu
+static void ekranSlotov(const Polochka polki[])
+{
+    shapkaSlotov(polki, "Сведения о слотах", "СВЕДЕНИЯ О СЛОТАХ (Ф9)");
+    cout << cvet(Zagolovok) << "  Слот";
+    pole("Размер", 15);
+    pole("Ненулевых", 13);
+    pole("Плотность", 13);
+    pole("Память", 12);
+    pole("Плотная форма", 16);
+    cout << '\n';
+
+    long long vsego = 0;
+    bool estObratnaya = false;
+    // от a до r по одной строке даже для пустых слотов
+    for (int i = 0; i < 3; i++)
+    {
+        Spravochka s = chtoNaPolochkah(polki[i]);
+        cout << cvet(Biruzovyi) << "  " << s.imya;
+        if (s.pustaya)
+        {
+            cout << cvet(Priglushennyi) << "     пусто\n";
+            continue;
+        }
+
+        if (polki[i].matrichka.vid == Obratnaya)
+        {
+            cout << "*  ";
+            estObratnaya = true;
+        }
+        else
+            cout << "   ";
+
+        cout << cvet(Osnovnoi);
+        long long yacheek = 1LL * s.strok * s.stolbcov;
+        pole(to_string(s.strok) + "×" + to_string(s.stolbcov), 15);
+        pole(to_string(s.skolko), 13);
+        pole(procentStrokoi(s.plotnost) + " %", 13);
+        pole(obemPamyati(s.bait), 12);
+        pole(obemPamyati(yacheek * sizeof(float)), 16);
+        cout << '\n';
+        vsego += s.bait;
+    }
+    cout << cvet(Osnovnoi);
+    if (estObratnaya)
+        cout << "\n  * Обратная матрица. Число записей и плотность указаны для исходной.\n";
+    cout << "\n  Всего занято матрицами: " << cvet(Biruzovyi) << obemPamyati(vsego)
+         << cvet(Priglushennyi) << "\n  Порог нуля ε = " << EPS << "   ·   Лимит времени операции: 5 мин\n"
+         << cvet(Osnovnoi);
+}
+
+// ф10. до подтверждения замены обе матрицы на своих местах
+static void ekranKopii(Polochka polki[])
+{
+    shapkaSlotov(polki, "Копирование", "КОПИРОВАНИЕ МАТРИЦЫ (Ф10)");
+    if (polki[0].pustaya && polki[1].pustaya && polki[2].pustaya)
+    {
+        cout << "Все слоты пусты.\n";
+        return;
+    }
+    int i = vybratMatricu(polki, "Откуда. ", true);
+    pokazatOperand(polki[i]);
+
+    int j = i;
+    // до выбора другой полки или отмены через vybratPolku из начала main.cpp
+    while (i == j)
+    {
+        cout << "Куда. ";
+        j = vybratPolku(true, true);
+        if (i == j)
+            cout << cvet(Zheltyi) << "Выберите другой слот для копии.\n" << cvet(Osnovnoi);
+    }
+    if (!polki[j].pustaya)
+    {
+        cout << cvet(Zheltyi) << "В слоте уже есть матрица: " << cvet(Osnovnoi);
+        pokazatOperand(polki[j]);
+        if (!podtverdit("Заменить матрицу (д/н)? "))
+        {
+            cout << "Копирование отменено. Слот не изменён.\n";
+            return;
+        }
+    }
+
+    // kseroksim из matrichka.cpp отдаёт получателю отдельный массив
+    Verdikt v = kseroksim(polki[i], polki[j]);
+    if (v.nastroenie != Otlichno)
+    {
+        vyvestiVerdikt(v);
+        return;
+    }
+    cout << cvet(Biruzovyi) << "Матрица скопирована из слота " << polki[i].imya
+         << " в слот " << polki[j].imya << ".\n" << cvet(Osnovnoi);
+}
+
+// ф11. размер нужен до удаления пока указатель и ёмкость ещё на месте
+static void ekranOchistki(Polochka polki[])
+{
+    shapkaSlotov(polki, "Очистка слота", "ОЧИСТКА СЛОТА (Ф11)");
+    if (polki[0].pustaya && polki[1].pustaya && polki[2].pustaya)
+    {
+        cout << "Все слоты пусты.\n";
+        return;
+    }
+    int i = vybratMatricu(polki, "", true);
+    Polochka& polka = polki[i];
+    pokazatOperand(polka);
+    cout << cvet(Zheltyi) << "Матрица в слоте " << polka.imya
+         << " будет удалена без возможности восстановления.\n" << cvet(Osnovnoi);
+    if (!podtverdit("Продолжить (д/н)? "))
+    {
+        cout << "Очистка отменена. Слот не изменён.\n";
+        return;
+    }
+
+    // сам дескриптор остаётся в полке. освобождён только массив записей
+    string obem = obemPamyati(1LL * polka.matrichka.vmestimost * sizeof(Zapisulka));
+    vynosimMusor(polka);
+    cout << cvet(Biruzovyi) << "Слот " << polka.imya << " очищен, освобождено "
+         << obem << ".\n" << cvet(Osnovnoi);
+}
+
+
 // отсюда весь маршрут от заставки до выхода. функции экранов выше в main.cpp
 int main()
 {
@@ -939,9 +1110,14 @@ int main()
                         ekranZapisi(polki);
                     else
                     {
-                        soobshchenieMenu = "Пункт [";
-                        soobshchenieMenu += to_string(punkt);
-                        soobshchenieMenu += "] пока недоступен.";
+                        if (punkt == 7)
+                            ekranSlotov(polki);
+                        else if (punkt == 8)
+                            ekranKopii(polki);
+                        else
+                            ekranOchistki(polki);
+                        vopros("\nНажмите Enter для возврата в главное меню: ", false,
+                               "  B Назад    H Справка    Q Выход");
                     }
                     break;
                 }

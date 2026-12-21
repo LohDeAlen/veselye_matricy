@@ -230,7 +230,7 @@ Adresnik sobiraemAdresa(Matrichka& m)
     a.razmerZapisulki = sizeof(Zapisulka);
 
     // в памяти место под всю vmestimost даже если занята только часть
-    a.vsegoBait = a.razmerDeskriptora + a.razmerZapisulki * m.vmestimost;
+    a.vsegoBait = skolkoVesit(m);
     long long vsego = 1LL * m.strok * m.stolbcov;
     a.plotnayaFormaBait = vsego * sizeof(float);
     return a;
