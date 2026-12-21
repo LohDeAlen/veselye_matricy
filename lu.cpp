@@ -1,4 +1,5 @@
 #include "lu.h"  // столбцы разложения, рабочие массивы vector и время старта из chrono
+#include "konsol.h"  // отмена ф5 через nazhatEnter из konsol.cpp
 #include <cmath>  // fabs для выбора ведущего числа по модулю и isfinite для проверки результата
 #include <limits>  // точность double и предел float для готового ответа
 #include <new>  // bad_alloc при нехватке памяти на разложение или копию матрицы
@@ -7,10 +8,19 @@
 using namespace std;
 
 // таймер на пять минут для разложения и запросов строк
-static void proveritVremya(const Razlozhenie& lu)
+static void proveritVremya(Razlozhenie& lu)
 {
-    if (chrono::steady_clock::now() - lu.start >= chrono::minutes(5))
+    chrono::steady_clock::time_point seichas = chrono::steady_clock::now();
+    if (seichas - lu.start >= chrono::minutes(5))
         throw Zasidelis;
+
+    // десяти проверок в секунду хватит даже если в матрице миллионы элементов
+    if (lu.otmena && seichas >= lu.opros)
+    {
+        lu.opros = seichas + chrono::milliseconds(100);
+        if (nazhatEnter())
+            throw Peredumal;
+    }
 }
 
 // общий перевод кода ошибки в текст для ф5 просмотра и записи
@@ -18,6 +28,8 @@ Verdikt oshibkaLU(Nastroenie kod)
 {
     switch (kod)
     {
+        case Peredumal:
+            return {kod, 0, "Операция отменена."};
         case Vyrozhdena:
             return {kod, 0, "Матрица вырождена или численно близка к вырожденной."};
         case Perepolnenie:
@@ -237,6 +249,7 @@ Verdikt vyvorachivaemNaiznanku(const Matrichka& x, Matrichka& r)
     try
     {
         Razlozhenie lu;
+        lu.otmena = true;
         // razlozhitLU отсюда же. если разложение не вышло то старый r цел
         razlozhitLU(x, lu);
 
@@ -276,6 +289,7 @@ Verdikt proverkaNaVshivost(const Matrichka& x, const Matrichka& obratnaya,
     try
     {
         Razlozhenie lu;
+        lu.otmena = true;
         // одно разложение из razlozhitLU на всю проверку
         razlozhitLU(obratnaya, lu);
         int n = x.strok;

@@ -19,6 +19,7 @@ enum Cvet
 // всё ниже из konsol.cpp. настройки на входе и выходе плюс оформление экранов
 void nastroitKonsol();
 void zavershitKonsol();
+bool nazhatEnter();
 void ochistitEkran();
 int shirinaKonsoli();
 int dlinaTeksta(const std::string& tekst);

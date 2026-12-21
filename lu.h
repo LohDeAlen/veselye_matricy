@@ -32,6 +32,9 @@ struct Razlozhenie
     std::vector<int> metka;
     std::vector<int> ostalos;
     std::chrono::steady_clock::time_point start;
+    // проверка клавиатуры только для ф5. у просмотра и записи свои команды
+    bool otmena = false;
+    std::chrono::steady_clock::time_point opros{};
 };
 
 // из lu.cpp — разложение и решение для одной строки

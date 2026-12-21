@@ -58,7 +58,7 @@ static void zagolovokEkrana(const string& razdel, const Polochka polki[])
 }
 
 // при построении только a и b. для чтения годится ещё и результат r
-static int vybratPolku(bool dlyaProsmotra = false)
+static int vybratPolku(bool dlyaProsmotra = false, bool enterNazad = false)
 {
     string tekst = "Слот [A/B], «назад» — отмена: ";
     string oshibka = "Введите A или B.\n";
@@ -68,12 +68,17 @@ static int vybratPolku(bool dlyaProsmotra = false)
         oshibka = "Введите A, B или R.\n";
     }
 
+    if (enterNazad)
+        tekst = "Слот [A/B/R], Enter или «назад» — в главное меню: ";
+
     // до первой подходящей буквы или команды из dialog.cpp
     while (true)
     {
 
         // true здесь для vopros из dialog.cpp чтобы b не значило «назад»
         string s = vopros(tekst, true);
+        if (enterNazad && s.empty())
+            throw Nazad;
         if (s == "A" || s == "a")
             return 0;
         if (s == "B" || s == "b")
@@ -511,13 +516,13 @@ static void postroit(int nomer, Polochka& polka)
 }
 
 // для действий с готовой матрицей одного правильного имени мало
-static int vybratMatricu(const Polochka polki[], const string& tekst)
+static int vybratMatricu(const Polochka polki[], const string& tekst, bool enterNazad = false)
 {
     // пока местная vybratPolku не даст занятый слот или из dialog.cpp не придёт отмена
     while (true)
     {
         cout << tekst;
-        int i = vybratPolku(true);
+        int i = vybratPolku(true, enterNazad);
         if (!polki[i].pustaya)
             return i;
 
@@ -747,7 +752,7 @@ static void ekranPamyati(Polochka polki[])
 }
 
 // ф5. сначала проверка вида и размеров а само разложение в lu.cpp
-static void ekranObrashcheniya(Polochka polki[])
+static void ekranObrashcheniya(Polochka polki[], string& soobshchenieMenu)
 {
     const char* panel = "  B Назад    H Справка    Q Выход";
     ochistitEkran();
@@ -756,10 +761,10 @@ static void ekranObrashcheniya(Polochka polki[])
     cout << "Квадратная матрица. LU-разложение с выбором главного элемента.\n\n";
 
     Matrichka& r = polki[2].matrichka;
-    // от выбора слота до успешного обращения или отмены. при ошибке снова выбор
+    // повтор выбора только для неподходящей матрицы. enter сразу в меню
     while (true)
     {
-        int i = vybratMatricu(polki, "Матрица X. ");
+        int i = vybratMatricu(polki, "Матрица X. ", true);
         pokazatOperand(polki[i]);
         const Matrichka& x = polki[i].matrichka;
         if (x.vid != Obychnaya || x.strok != x.stolbcov)
@@ -771,7 +776,7 @@ static void ekranObrashcheniya(Polochka polki[])
         if (!polki[2].pustaya && !podtverdit("Заменить прежний результат в R (д/н)? "))
             return;
 
-        cout << "Вычисление LU... " << flush;
+        cout << "Enter — отменить и вернуться в главное меню.\nВычисление LU... " << flush;
         chrono::steady_clock::time_point start = chrono::steady_clock::now();
 
         // vyvorachivaemNaiznanku из lu.cpp оставит в r копию исходных записей с пометкой
@@ -779,8 +784,9 @@ static void ekranObrashcheniya(Polochka polki[])
         chrono::duration<double> proshlo = chrono::steady_clock::now() - start;
         if (v.nastroenie != Otlichno)
         {
-            cout << cvet(Krasnyi) << v.soobshchenie << " Слот R не изменён.\n" << cvet(Osnovnoi);
-            continue;
+            // сообщение останется на экране даже после очистки консоли в главном меню
+            soobshchenieMenu = v.soobshchenie + " Слот R не изменён.";
+            return;
         }
 
         polki[2].pustaya = false;
@@ -798,7 +804,7 @@ static void ekranObrashcheniya(Polochka polki[])
             int kol = r.strok;
             if (kol > 10)
                 kol = 10;
-            cout << "Проверка строк: " << kol << " из " << r.strok << "... " << flush;
+            cout << "Enter — отменить проверку и вернуться в меню.\nПроверка строк: " << kol << " из " << r.strok << "... " << flush;
 
             double otklonenie = 0;
             // копия только описания. массив тот же что у r даже если исходным слотом был сам r
@@ -810,7 +816,10 @@ static void ekranObrashcheniya(Polochka polki[])
             if (v.nastroenie == Otlichno)
                 cout << "max |(X · R − E)ij| = " << otklonenie << "\n";
             else
-                vyvestiVerdikt(v);
+            {
+                soobshchenieMenu = v.soobshchenie + " Результат сохранён в R.";
+                return;
+            }
         }
         vopros("Enter — в главное меню: ", false, panel);
         return;
@@ -921,7 +930,7 @@ int main()
                     else if (punkt == 2)
                         ekranOperacii(polki);
                     else if (punkt == 3)
-                        ekranObrashcheniya(polki);
+                        ekranObrashcheniya(polki, soobshchenieMenu);
                     else if (punkt == 4)
                         ekran = Prosmotr;
                     else if (punkt == 5)

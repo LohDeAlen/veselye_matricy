@@ -7,6 +7,7 @@
 #include <windows.h>  // режимы консоли windows, кодировка и ширина окна
 #else
 #include <cstdlib>  // getenv для типа терминала из переменной TERM
+#include <poll.h>  // проверка готовой строки без ожидания во время ф5
 #include <sys/ioctl.h>  // запрос размера окна через ioctl
 #include <unistd.h>  // isatty и номера стандартных потоков ввода и вывода
 #endif
@@ -176,4 +177,39 @@ void ubratStrokuKomand(const char* panel)
 {
     if (terminal && panel)
         cout << "\033[J";
+}
+
+// отмена расчёта по enter. команды из файла или канала остаются для обычного меню
+bool nazhatEnter()
+{
+#ifdef _WIN32
+    HANDLE vvod = GetStdHandle(STD_INPUT_HANDLE);
+    DWORD kol = 0;
+    if (!GetNumberOfConsoleInputEvents(vvod, &kol))
+        return false;
+
+    // только события уже в очереди до первого нажатия enter или конца очереди
+    for (DWORD i = 0; i < kol; i++)
+    {
+        INPUT_RECORD zapis = {};
+        DWORD prochitano = 0;
+        if (!ReadConsoleInputW(vvod, &zapis, 1, &prochitano) || prochitano == 0)
+            break;
+        if (zapis.EventType != KEY_EVENT)
+            continue;
+        const KEY_EVENT_RECORD& klavisha = zapis.Event.KeyEvent;
+        if (klavisha.bKeyDown && klavisha.wVirtualKeyCode == VK_RETURN)
+            return true;
+    }
+    return false;
+#else
+    if (!isatty(STDIN_FILENO))
+        return false;
+    // в обычном терминале linux строка доступна после enter. ноль значит без ожидания
+    pollfd vvod = {STDIN_FILENO, POLLIN, 0};
+    if (poll(&vvod, 1, 0) <= 0 || !(vvod.revents & POLLIN))
+        return false;
+    string stroka;
+    return static_cast<bool>(getline(cin, stroka));
+#endif
 }
